@@ -652,3 +652,5 @@ modeEditor.summary.more,… +{0} more,… 等 {0} 项,RE,1
 modeEditor.summary.ref,{0} rule set(s),{0} 个规则集,RE,1
 kernel.ruleRefInlineExclusive,A route rule cannot mix rule set references and inline matchers; split it into two rules,路由规则不能同时引用规则集和手写规则，请拆成两条,RE,0
 settings.rulesets.movedHint,"Rule set contents are now managed on the ""Rule Sets"" page",规则集内容已移至「规则编辑」页管理,RE,0
+update.fileBusyFailed,"Update interrupted: file is in use by another process: {0}",更新中断：文件被其他程序占用，无法处理：{0},,1
+main.updateRestartFailed,"New version installed, but auto restart failed (file in use). Start Netch manually to finish.",新版本已安装完成，但自动重启失败（文件被占用）。请手动启动 Netch 完成升级,,0

@@ -968,6 +968,9 @@
   <data name="main.newVersionCheckFailed" xml:space="preserve">
     <value>检查新版本失败（网络错误）</value>
   </data>
+  <data name="main.updateRestartFailed" xml:space="preserve">
+    <value>新版本已安装完成，但自动重启失败（文件被占用）。请手动启动 Netch 完成升级</value>
+  </data>
   <data name="main.none" xml:space="preserve">
     <value>无</value>
   </data>
@@ -1662,6 +1665,9 @@
   </data>
   <data name="update.0FileUse" xml:space="preserve">
     <value>{0} 文件被占用</value>
+  </data>
+  <data name="update.fileBusyFailed" xml:space="preserve">
+    <value>更新中断：文件被其他程序占用，无法处理：{0}</value>
   </data>
   <data name="update.7zaExited" xml:space="preserve">
     <value>7za 异常退出（{0}）</value>
