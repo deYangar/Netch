@@ -969,6 +969,9 @@
   <data name="main.newVersionCheckFailed" xml:space="preserve">
     <value>Version check failed (network error)</value>
   </data>
+  <data name="main.updateRestartFailed" xml:space="preserve">
+    <value>New version installed, but auto restart failed (file in use). Start Netch manually to finish</value>
+  </data>
   <data name="main.none" xml:space="preserve">
     <value>None</value>
   </data>
@@ -1663,6 +1666,9 @@
   </data>
   <data name="update.0FileUse" xml:space="preserve">
     <value>The {0} file is in use</value>
+  </data>
+  <data name="update.fileBusyFailed" xml:space="preserve">
+    <value>Update interrupted: file is in use by another process: {0}</value>
   </data>
   <data name="update.7zaExited" xml:space="preserve">
     <value>7za unexpectedly exited. ({0})</value>

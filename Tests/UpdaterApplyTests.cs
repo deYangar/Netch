@@ -48,6 +48,7 @@ public class UpdaterApplyTests
     private string BuildUpdateZip()
     {
         var zipPath = Path.Combine(_root, "update.zip");
+        File.Delete(zipPath); // 同一用例内二次构建（锁失败→释放重试）时清理上一份
         using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         foreach (var (entry, content) in new[]
                  {
@@ -101,5 +102,40 @@ public class UpdaterApplyTests
 
         var updater = new Updater(zipPath, _installDir);
         Assert.ThrowsException<MessageException>(() => updater.ApplyUpdate());
+    }
+
+    [TestMethod]
+    public void ZipUpdate_StaleOldFileFromInterruptedUpdate_IsClearedOnRetry()
+    {
+        // 上次更新中断的现场：部分文件已标 .old（MarkFilesOld 中途失败），重试不应撞「目标已存在」
+        Write("Netch.exe.old", "OLD-EXE");
+        var updater = new Updater(BuildUpdateZip(), _installDir);
+        updater.ApplyUpdate();
+
+        Assert.AreEqual("NEW-EXE", Read("Netch.exe"));
+        Assert.IsFalse(File.Exists(Path.Combine(_installDir, "Netch.exe.old.old")), ".old 残留应被前置清理");
+    }
+
+    [TestMethod]
+    public void ZipUpdate_LockedFile_ReportsFileName_ThenRetryAfterReleaseSucceeds()
+    {
+        // 杀软扫描窗口形态：文件被独占锁定 → 限次重试耗尽后抛带文件名的明确错误（而非裸 sharing violation）；
+        // 锁释放（扫描结束）后重试更新应自愈完成——旧 .old 残留被前置清理，半残目录闭环
+        var lockedPath = Path.Combine(_installDir, "bin", "Redirector.bin");
+        using (new FileStream(lockedPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var updater = new Updater(BuildUpdateZip(), _installDir);
+            var e = Assert.ThrowsException<MessageException>(() => updater.ApplyUpdate());
+            StringAssert.Contains(e.Message, "Redirector.bin", "报错必须带文件名，不能是裸 sharing violation");
+        }
+
+        var retry = new Updater(BuildUpdateZip(), _installDir);
+        retry.ApplyUpdate();
+
+        Assert.AreEqual("NEW-EXE", Read("Netch.exe"));
+        Assert.AreEqual("NEW-DLL", Read("bin\\Redirector.bin"));
+        Assert.IsTrue(File.Exists(Path.Combine(_installDir, "bin", "sing-box.exe.old")), "锁释放后重试应继续完成 .old 标记");
+        Updater.CleanOld(_installDir);
+        Assert.IsFalse(File.Exists(Path.Combine(_installDir, "bin", "sing-box.exe.old")));
     }
 }

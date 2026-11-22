@@ -932,10 +932,36 @@ public partial class MainViewModel : ObservableObject
             // Update
             await Task.Run(updater.ApplyUpdate);
 
-            // release mutex, exit
-            Program.SingleInstance.Dispose();
-            Process.Start(Global.NetchExecutable);
-            Environment.Exit(0);
+            // 拉起新版：新落盘 exe 可能被杀毒软件扫描窗口临时独占（Process.Start 报 sharing violation），
+            // 属暂态竞态，限次重试；耗尽则保持当前进程运行并明确提示——更新文件已就位，手动启动即生效
+            var restarted = false;
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    Process.Start(Global.NetchExecutable);
+                    restarted = true;
+                    break;
+                }
+                catch (Exception e) when (attempt < 3)
+                {
+                    Log.Warning(e, "restart new version failed, retry {Attempt}/2", attempt);
+                    await Task.Delay(2000);
+                }
+                catch (Exception e)
+                {
+                    Log.Error(e, "restart new version failed");
+                }
+            }
+
+            if (restarted)
+            {
+                // release mutex, exit
+                Program.SingleInstance.Dispose();
+                Environment.Exit(0);
+            }
+
+            Global.UIHub.NotifyTip(I18N.T("main.updateRestartFailed"), info: false);
         }
         catch (MessageException exception)
         {
