@@ -1255,6 +1255,9 @@
 <data name="mihomo.hysteriaIncrementalNotSupported" xml:space="preserve">
     <value>mihomo 不支持这些 Hysteria2 增量选项；该节点将路由到 sing-box</value>
   </data>
+  <data name="mihomo.mieruTransportInvalid" xml:space="preserve">
+    <value>Mieru 传输层只能是 TCP 或 UDP</value>
+  </data>
 <data name="mihomo.missingUuid0" xml:space="preserve">
     <value>{0} 节点缺少 UUID</value>
   </data>
@@ -1267,7 +1270,10 @@
 <data name="mihomo.realityNotPreservable" xml:space="preserve">
     <value>mihomo 无法保真该 REALITY 配置</value>
   </data>
-  <data name="mihomo.seeLog0" xml:space="preserve">
+    <data name="mihomo.requiredFieldsCheck" xml:space="preserve">
+    <value>请检查协议必填字段</value>
+  </data>
+<data name="mihomo.seeLog0" xml:space="preserve">
     <value>详情见 {0}</value>
   </data>
       <data name="mihomo.shadowTlsPasswordRequired" xml:space="preserve">
@@ -1303,7 +1309,10 @@
   <data name="mihomo.transportNotSupported0" xml:space="preserve">
     <value>mihomo 不支持该节点的 {0} 传输层，请更换服务端传输</value>
   </data>
-  <data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
+    <data name="mihomo.ttMaxConflicts" xml:space="preserve">
+    <value>最大连接数与最大流数不能同时设置</value>
+  </data>
+<data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
     <value>内置内核不支持 V2Ray 多路复用。可在设置中为该节点绑定自定义 Xray 核心，或关闭 Mux</value>
   </data>
     <data name="mihomo.vlessEncryptionNotSupported" xml:space="preserve">
