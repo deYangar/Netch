@@ -1469,7 +1469,37 @@
   <data name="serverForm.anytls.password" xml:space="preserve">
     <value>Password</value>
   </data>
-  <data name="serverForm.error.int" xml:space="preserve">
+          <data name="serverForm.awg.jc" xml:space="preserve">
+    <value>Jc</value>
+  </data>
+    <data name="serverForm.awg.jmax" xml:space="preserve">
+    <value>Jmax</value>
+  </data>
+<data name="serverForm.awg.jmin" xml:space="preserve">
+    <value>Jmin</value>
+  </data>
+<data name="serverForm.awg.localAddresses" xml:space="preserve">
+    <value>Local addresses</value>
+  </data>
+<data name="serverForm.awg.peerPublicKey" xml:space="preserve">
+    <value>Peer public key</value>
+  </data>
+  <data name="serverForm.awg.preSharedKey" xml:space="preserve">
+    <value>Pre-shared key</value>
+  </data>
+<data name="serverForm.awg.privateKey" xml:space="preserve">
+    <value>Private key</value>
+  </data>
+  <data name="serverForm.awg.reserved" xml:space="preserve">
+    <value>Reserved</value>
+  </data>
+  <data name="serverForm.awg.s1" xml:space="preserve">
+    <value>S1</value>
+  </data>
+  <data name="serverForm.awg.s2" xml:space="preserve">
+    <value>S2</value>
+  </data>
+<data name="serverForm.error.int" xml:space="preserve">
     <value>Invalid number</value>
   </data>
   <data name="serverForm.error.port" xml:space="preserve">
@@ -1520,7 +1550,22 @@
   <data name="serverForm.hy2.upMbps" xml:space="preserve">
     <value>Up Mbps</value>
   </data>
-          <data name="serverForm.mieru.handshakeMode" xml:space="preserve">
+                  <data name="serverForm.masque.headers" xml:space="preserve">
+    <value>Headers (one Name: Value per line)</value>
+  </data>
+<data name="serverForm.masque.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+<data name="serverForm.masque.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="serverForm.masque.path" xml:space="preserve">
+    <value>Path</value>
+  </data>
+<data name="serverForm.masque.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+<data name="serverForm.mieru.handshakeMode" xml:space="preserve">
     <value>Handshake mode</value>
   </data>
 <data name="serverForm.mieru.multiplexing" xml:space="preserve">
@@ -1539,6 +1584,18 @@
     <value>Transport</value>
   </data>
 <data name="serverForm.mieru.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+      <data name="serverForm.naive.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+<data name="serverForm.naive.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="serverForm.naive.quic" xml:space="preserve">
+    <value>QUIC</value>
+  </data>
+<data name="serverForm.naive.username" xml:space="preserve">
     <value>Username</value>
   </data>
 <data name="serverForm.port" xml:space="preserve">

@@ -630,6 +630,7 @@ public static class SingboxConfigUtils
             SSHServer ssh => await BuildSSHAsync(ssh),
             WireGuardServer wireguard => await BuildWireGuardEndpointAsync(wireguard),
             HttpServer http => await BuildHttpAsync(http),
+            NaiveServer naive => await BuildNaiveAsync(naive),
             _ => throw new MessageException(I18N.TF("kernel.serverType0NotSupported", server.Type))
         };
     }
@@ -657,6 +658,22 @@ public static class SingboxConfigUtils
             default:
                 throw new ArgumentOutOfRangeException(nameof(outbound));
         }
+    }
+
+    /// <summary>
+    ///     NaiveProxy 出站（阶段 8，实测 S21/S13 字段层通过；运行依赖 libcronet——官方 zip 自带，P3 实测）
+    /// </summary>
+    private static async Task<SingboxOutbound> BuildNaiveAsync(NaiveServer server)
+    {
+        return new SingboxOutbound
+        {
+            Type = "naive",
+            Server = await server.AutoResolveHostnameAsync(),
+            ServerPort = server.Port,
+            Username = server.Username,
+            Password = server.Password,
+            Tls = BuildRequiredTls(server, server.Host.ValueOrDefault() ?? server.Hostname)
+        };
     }
 
     private static async Task<SingboxOutbound> BuildHttpAsync(HttpServer server)
