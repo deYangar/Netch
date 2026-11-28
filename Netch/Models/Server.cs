@@ -56,6 +56,13 @@ public abstract class Server : ICloneable
     /// </summary>
     public ProtocolExtra ProtoExtra { get; set; } = new();
 
+    /// <summary>
+    ///     Hosts 映射前的原始域名（8.4：CloneWithHosts 改写 Hostname 时记录；SNI 回退与
+    ///     ws/h2 Host 头用原域名，不把映射目标 IP 当 SNI）
+    /// </summary>
+    [JsonIgnore]
+    public string? OriginalHostname { get; set; }
+
     #region 规范化访问器（内核调度与三核配置生成只读访问器，不直接读协议类字段）
 
     /// <summary>传输层小写名；空/tcp/raw 归一为 tcp，splithttp 归一为 xhttp</summary>

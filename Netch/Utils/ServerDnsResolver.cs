@@ -28,7 +28,10 @@ public static class ServerDnsResolver
         {
             var mapped = MatchHosts(subscription.Hosts, node.Hostname);
             if (mapped != null)
+            {
+                node.OriginalHostname = node.Hostname;
                 node.Hostname = mapped;
+            }
         }
 
         return node;

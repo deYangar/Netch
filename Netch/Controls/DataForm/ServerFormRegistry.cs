@@ -179,6 +179,7 @@ public static class ServerFormRegistry
         [
             ..Common(s),
             ..VlessVmessCommon<VMessServer>("vmess.", x => (VMessServer)(object)x),
+                    F.Notice("vmess.muxNotice"),
         ]),
 
         ["WireGuard"] = Def<WireGuardServer>("WireGuard", s =>
