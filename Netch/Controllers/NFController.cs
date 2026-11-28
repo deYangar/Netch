@@ -56,7 +56,9 @@ public class NFController : IModeController
         // M3-1 Step B: 转发泵选择（IOCP 默认；legacy 为运行期回退，不必重新编译）
         Dial(NameList.AIO_PUMP, Global.Settings.Redirector.UseLegacyPump ? "legacy" : "iocp");
 
-        var dnsTakeover = (MainController.ServerController as IDnsTakeoverProvider)?.DnsTakeover ?? DnsTakeover.None;
+        var dnsProvider = MainController.ServerController as IDnsTakeoverProvider;
+        var dnsTakeover = dnsProvider?.DnsTakeover ?? DnsTakeover.None;
+        var dnsListenPort = dnsProvider?.DnsListenPort ?? 0;
         switch (dnsTakeover)
         {
             case DnsTakeover.ViaSocks:
@@ -71,10 +73,14 @@ public class NFController : IModeController
 
             case DnsTakeover.ViaListener:
             {
-                // mihomo 内核（阶段 5 起）：查询直转内核 dns.listen（P1 探针定案：SOCKS UDP:53 不被劫持，
-                // 直发 dns.listen 是唯一通路）；本阶段留空，先按 None 处理
-                MainController.DnsNotTakenOver = true;
-                goto default;
+                // mihomo 内核（阶段 5）：查询直转内核 dns.listen（P1 探针定案：SOCKS UDP:53 不被劫持，
+                // 直发 dns.listen 是唯一通路）；内核 dns 模块按 DnsConfig 策略分流
+                MainController.DnsNotTakenOver = false;
+                Dial(NameList.AIO_DNSPROX, false);
+                Dial(NameList.AIO_DNSKEEP, false);
+                Dial(NameList.AIO_DNSHOST, "127.0.0.1");
+                Dial(NameList.AIO_DNSPORT, dnsListenPort.ToString());
+                break;
             }
 
             default:

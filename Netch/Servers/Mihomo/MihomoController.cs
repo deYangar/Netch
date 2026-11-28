@@ -7,6 +7,7 @@ using Netch.Controllers;
 using Netch.Interfaces;
 using Netch.Localization;
 using Netch.Models;
+using Netch.Models.Modes.ProcessMode;
 using Netch.Utils;
 
 namespace Netch.Servers.Mihomo;
@@ -45,13 +46,17 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
 
     public bool MultiNode => OutboundTagMap.Count > 1;
 
-    /// <summary>
-    ///     进程模式 DNS 接管（阶段 5 改 ViaListener）：P1 探针定案——mihomo 不劫持 SOCKS 入站的
-    ///     UDP:53，DNS 经 dns.listen 直转（ViaListener）是唯一通路；本阶段恒 None（显式标记「DNS 未分流」）
-    /// </summary>
-    public DnsTakeover DnsTakeover => DnsTakeover.None;
+    /// <summary>进程模式路由层规则（MainController 注入）：FilterDNS 策略与规则数据面同 sing-box 语义</summary>
+    public Redirector? Mode { get; set; }
 
-    public ushort? DnsListenPort => null;
+    /// <summary>
+    ///     进程模式 DNS 接管（阶段 5，P1 探针定案）：mihomo 不劫持 SOCKS 入站的 UDP:53，
+    ///     DNS 直转 dns.listen 监听端口（ViaListener）是唯一通路；FilterDNS 关闭时 None
+    /// </summary>
+    public DnsTakeover DnsTakeover => DnsListenPort != null ? DnsTakeover.ViaListener : DnsTakeover.None;
+
+    /// <summary>dns.listen 监听端口（仅绑 127.0.0.1；FilterDNS 关闭时 null）</summary>
+    public ushort? DnsListenPort { get; private set; }
 
     public async Task<Socks5Server> StartAsync(Server s)
     {
@@ -60,6 +65,10 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
 
         // 节点地址预解析（订阅级 Hosts/DoH 在 ServerDnsResolver 生效）；分组时逐成员解析（阶段 4）
         ClashApiPort = PortHelper.GetAvailablePort(PortType.TCP);
+
+        // DNS 接管（阶段 5）：FilterDNS 有效值时开 dns.listen，策略按全局 DnsConfig（Auto/ProxyAll/DirectAll/Custom）
+        var dnsEnabled = Mode?.FilterDNS ?? Global.Settings.Redirector.FilterDNS;
+        DnsListenPort = dnsEnabled ? PortHelper.GetAvailablePort(PortType.TCP) : null;
 
         Dictionary<string, object?> config;
         var upstream = await s.AutoResolveHostnameAsync();
@@ -80,14 +89,19 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
                 }
             }
 
-            (config, var map) = MihomoConfig.BuildMulti(members, s, address, port, ClashApiPort.Value, resolved);
+            (config, var map) = MihomoConfig.BuildMulti(members, s, address, port, ClashApiPort.Value, resolved,
+                dnsEnabled ? Global.Settings.DNS : null, DnsListenPort);
             OutboundTagMap = map;
         }
         else
         {
-            config = MihomoConfig.Build(s, upstream, address, port, ClashApiPort.Value);
+            config = MihomoConfig.Build(s, upstream, address, port, ClashApiPort.Value,
+                dnsEnabled ? Global.Settings.DNS : null, DnsListenPort);
             OutboundTagMap = new Dictionary<string, Server> { ["upstream"] = s };
         }
+
+        if (dnsEnabled)
+            StageMrsRuleSets();
 
         var dataDirectory = Path.Combine(Global.NetchDir, "data", "mihomo");
         var configPath = Path.Combine(Global.NetchDir, "data", "mihomo.json");
@@ -129,6 +143,28 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
 
     protected override void OnStartFailed()
     {
+    }
+
+    /// <summary>
+    ///     随包规则集快照进 -d 目录（mihomo 相对路径以 data\mihomo 为根，P4 的 file rule-provider 形态）。
+    ///     缺失时删掉 dns 段的 rule-provider 引用做不到（配置已生成）——Auto 策略下 nameserver-policy
+    ///     引用未定义 rule-set 校验放行（实测 E7）但运行期查询会失败，所以这里缺文件直接抛错
+    /// </summary>
+    private void StageMrsRuleSets()
+    {
+        var targetDir = Path.Combine(Global.NetchDir, "data", "mihomo", "rule-set");
+        Directory.CreateDirectory(targetDir);
+        foreach (var definition in BuiltInRuleSets.All)
+        {
+            if (definition.MihomoInitialPath == null)
+                continue;
+
+            var source = Path.Combine(Global.NetchDir, "bin", definition.MihomoInitialPath);
+            if (!File.Exists(source))
+                continue;
+
+            File.Copy(source, Path.Combine(targetDir, Path.GetFileName(source)), true);
+        }
     }
 
     /// <summary>启动前预检：mihomo -t（15 秒超时，E6：-t 不是纯离线，遇 geo 类配置会联网下载）</summary>

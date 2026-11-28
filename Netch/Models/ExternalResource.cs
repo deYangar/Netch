@@ -72,6 +72,12 @@ public sealed class ExternalResource
     /// <summary>备胎镜像直链（主源超时/404/校验失败自动切换，徽章如实显示「经镜像更新」）</summary>
     public string? FallbackUrl { get; init; }
 
+    /// <summary>
+    ///     附属文件（阶段 5/6：内置规则集的 mihomo .mrs 产物）：随主文件更新管线一并
+    ///     「下载 → 校验 → 原子替换」，任一失败整体算失败（主文件不落盘）
+    /// </summary>
+    public IReadOnlyList<(string LocalPath, string Url)> ExtraFiles { get; init; } = Array.Empty<(string, string)>();
+
     public ExternalResourceCaps Caps { get; init; }
 
     /// <summary>自动更新默认态（AutoUpdateDefault 关的多为内核：1.x 偶有 breaking change，默认只提醒不自动换）</summary>

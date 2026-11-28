@@ -5,6 +5,7 @@ using Netch.Models;
 using Netch.Models.Modes;
 using Netch.Models.Modes.TunMode;
 using Netch.Servers;
+using Netch.Servers.Mihomo;
 using Netch.Services;
 using Netch.UI.Hub;
 using Netch.Utils;
@@ -103,6 +104,10 @@ public static class MainController
                 if (ServerController is SingboxController singboxController)
                 {
                     singboxController.Mode = mode as Models.Modes.ProcessMode.Redirector;
+                }
+                else if (ServerController is MihomoController mihomoController)
+                {
+                    mihomoController.Mode = mode as Models.Modes.ProcessMode.Redirector;
                 }
                 else if (mode is Models.Modes.ProcessMode.Redirector { Rules: { Count: > 0 } })
                 {

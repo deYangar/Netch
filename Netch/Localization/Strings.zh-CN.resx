@@ -932,7 +932,10 @@
   <data name="env.yes" xml:space="preserve">
     <value>是</value>
   </data>
-  <data name="external.kernel.mihomo" xml:space="preserve">
+    <data name="external.error.badMrs" xml:space="preserve">
+    <value>下载的文件不是有效的 mihomo 格式规则集（.mrs）</value>
+  </data>
+<data name="external.kernel.mihomo" xml:space="preserve">
     <value>mihomo</value>
   </data>
 <data name="home.addServerFormat" xml:space="preserve">
