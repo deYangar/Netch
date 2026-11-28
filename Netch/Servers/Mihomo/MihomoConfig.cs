@@ -370,6 +370,18 @@ public static class MihomoConfig
                 ConfigureHttp(proxy, http);
                 break;
 
+            case TrustTunnelServer trustTunnel:
+                ConfigureTrustTunnel(proxy, trustTunnel);
+                break;
+
+            case MieruServer mieru:
+                ConfigureMieru(proxy, mieru);
+                break;
+
+            case ShadowQUICServer shadowQuic:
+                ConfigureShadowQuic(proxy, shadowQuic);
+                break;
+
             default:
                 throw new MessageException(I18N.TF("mihomo.nodeTypeNotSupported0", server.Type));
         }
@@ -783,6 +795,119 @@ public static class MihomoConfig
         if (!string.IsNullOrEmpty(server.ProtoExtra.SshHostKeyAlgorithms))
             proxy["host-key-algorithms"] = server.ProtoExtra.SshHostKeyAlgorithms
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private static void ConfigureTrustTunnel(Dictionary<string, object?> proxy, TrustTunnelServer server)
+    {
+        var extra = server.ProtoExtra;
+        if (extra.TrustTunnelMaxConnections is > 0 && extra.TrustTunnelMaxStreams is > 0)
+            throw new MessageException(I18N.T("mihomo.ttMaxConflicts"));
+
+        proxy["type"] = "trusttunnel";
+        if (server.Username.Length > 0)
+            proxy["username"] = server.Username;
+        if (server.Password.Length > 0)
+            proxy["password"] = server.Password;
+
+        proxy["sni"] = server.GetSni() ?? server.Hostname;
+        var alpn = server.GetAlpn();
+        if (alpn is { Count: > 0 })
+            proxy["alpn"] = alpn;
+        proxy["skip-cert-verify"] = string.IsNullOrEmpty(server.Cert) &&
+            (server.GetAllowInsecure() ?? Global.Settings.V2RayConfig.AllowInsecure);
+        if (!string.IsNullOrEmpty(extra.TrustTunnelNameCertVerify))
+            proxy["name-cert-verify"] = extra.TrustTunnelNameCertVerify.Trim();
+        if (!string.IsNullOrEmpty(server.Cert))
+            proxy["certificate"] = server.Cert.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (!string.IsNullOrEmpty(extra.EchConfigList))
+        {
+            proxy["ech-opts"] = new Dictionary<string, object?>
+            {
+                ["enable"] = true,
+                ["config"] = extra.EchConfigList.Trim()
+            };
+        }
+
+        if (extra.TrustTunnelHealthCheck is { } healthCheck)
+            proxy["health-check"] = healthCheck;
+        if (extra.TrustTunnelQuic == true)
+        {
+            proxy["quic"] = true;
+            if (!string.IsNullOrEmpty(extra.TrustTunnelNameCertVerify))
+                proxy["name-cert-verify"] = extra.TrustTunnelNameCertVerify.Trim();
+        }
+
+        if (extra.TrustTunnelMaxConnections is > 0)
+            proxy["max-connections"] = extra.TrustTunnelMaxConnections.Value;
+        if (extra.TrustTunnelMinStreams is > 0)
+            proxy["min-streams"] = extra.TrustTunnelMinStreams.Value;
+        if (extra.TrustTunnelMaxStreams is > 0)
+            proxy["max-streams"] = extra.TrustTunnelMaxStreams.Value;
+    }
+
+    private static void ConfigureMieru(Dictionary<string, object?> proxy, MieruServer server)
+    {
+        if (string.IsNullOrWhiteSpace(server.Username) || string.IsNullOrEmpty(server.Password))
+            throw new MessageException(I18N.T("mihomo.requiredFieldsCheck"));
+
+        var transport = (server.ProtoExtra.MieruTransport ?? "TCP").Trim().ToUpperInvariant();
+        if (transport is not ("TCP" or "UDP"))
+            throw new MessageException(I18N.T("mihomo.mieruTransportInvalid"));
+
+        proxy["type"] = "mieru";
+        proxy["username"] = server.Username;
+        proxy["password"] = server.Password;
+        proxy["transport"] = transport;
+
+        if (!string.IsNullOrWhiteSpace(server.ProtoExtra.MieruPortRange))
+        {
+            proxy.Remove("port");
+            proxy["port-range"] = server.ProtoExtra.MieruPortRange.Trim().Replace(':', '-');
+        }
+        if (!string.IsNullOrWhiteSpace(server.ProtoExtra.MieruMultiplexing))
+            proxy["multiplexing"] = server.ProtoExtra.MieruMultiplexing.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(server.ProtoExtra.MieruHandshakeMode))
+            proxy["handshake-mode"] = server.ProtoExtra.MieruHandshakeMode.Trim().ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(server.ProtoExtra.MieruTrafficPattern))
+            proxy["traffic-pattern"] = server.ProtoExtra.MieruTrafficPattern.Trim();
+    }
+
+    private static void ConfigureShadowQuic(Dictionary<string, object?> proxy, ShadowQUICServer server)
+    {
+        if (string.IsNullOrWhiteSpace(server.Username) || string.IsNullOrEmpty(server.Password))
+            throw new MessageException(I18N.T("mihomo.requiredFieldsCheck"));
+
+        var extra = server.ProtoExtra;
+        proxy["type"] = "shadowquic";
+        proxy["username"] = server.Username;
+        proxy["password"] = server.Password;
+
+        if (!string.IsNullOrEmpty(server.GetSni()))
+            proxy["sni"] = server.GetSni()!.Trim();
+        var alpn = server.GetAlpn();
+        if (alpn is { Count: > 0 })
+            proxy["alpn"] = alpn;
+        if (!string.IsNullOrWhiteSpace(extra.ShadowQuicVersions))
+            proxy["quic-versions"] = extra.ShadowQuicVersions.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(v => v.Trim().ToLowerInvariant()).ToArray();
+        if (extra.ShadowQuicUdpOverStream == true)
+            proxy["udp-over-stream"] = true;
+        if (extra.ShadowQuicZeroRtt == true)
+            proxy["zero-rtt"] = true;
+        if (extra.ShadowQuicKeepAliveInterval is > 0)
+            proxy["keep-alive-interval"] = extra.ShadowQuicKeepAliveInterval.Value;
+        if (extra.ShadowQuicCwnd is > 0)
+            proxy["cwnd"] = extra.ShadowQuicCwnd.Value;
+        if (extra.ShadowQuicMaxDatagramFrameSize is > 0)
+            proxy["max-datagram-frame-size"] = extra.ShadowQuicMaxDatagramFrameSize.Value;
+        if (extra.ShadowQuicMaxOpenStreams is > 0)
+            proxy["max-open-streams"] = extra.ShadowQuicMaxOpenStreams.Value;
+        if (extra.ShadowQuicRecvWindowConn is > 0)
+            proxy["recv-window-conn"] = extra.ShadowQuicRecvWindowConn.Value;
+        if (extra.ShadowQuicRecvWindow is > 0)
+            proxy["recv-window"] = extra.ShadowQuicRecvWindow.Value;
+        if (extra.ShadowQuicDisableMtuDiscovery == true)
+            proxy["disable-mtu-discovery"] = true;
     }
 
     private static void ConfigureShadowTls(Dictionary<string, object?> proxy, ShadowTLSServer server)

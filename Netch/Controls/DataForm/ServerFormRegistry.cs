@@ -56,6 +56,52 @@ public static class ServerFormRegistry
             F.Text("socks5.remoteHostname", x => ((Socks5Server)x).RemoteHostname.ValueOrDefault(), (x, v) => ((Socks5Server)x).RemoteHostname = v as string),
         ]),
 
+        ["Mieru"] = Def<MieruServer>("Mieru", s =>
+        [
+            ..Common(s),
+            F.Text("mieru.username", x => ((MieruServer)x).Username, (x, v) => ((MieruServer)x).Username = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Password("mieru.password", x => ((MieruServer)x).Password, (x, v) => ((MieruServer)x).Password = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Select("mieru.transport", x => ((MieruServer)x).ProtoExtra.MieruTransport, (x, v) => ((MieruServer)x).ProtoExtra.MieruTransport = v as string ?? "TCP",
+                new List<string> { "TCP", "UDP" }),
+            F.Text("mieru.portRange", x => ((MieruServer)x).ProtoExtra.MieruPortRange, (x, v) => ((MieruServer)x).ProtoExtra.MieruPortRange = v as string ?? ""),
+            F.Select("mieru.multiplexing", x => ((MieruServer)x).ProtoExtra.MieruMultiplexing, (x, v) => ((MieruServer)x).ProtoExtra.MieruMultiplexing = v as string ?? "",
+                new List<string> { "", "XTCP", "MULTIPLEX", "SMUX" }),
+            F.Select("mieru.handshakeMode", x => ((MieruServer)x).ProtoExtra.MieruHandshakeMode, (x, v) => ((MieruServer)x).ProtoExtra.MieruHandshakeMode = v as string ?? "",
+                new List<string> { "", "SINGLE_PORT_HANDSHAKE", "RANGE_PORT_HANDSHAKE" }),
+            F.Text("mieru.trafficPattern", x => ((MieruServer)x).ProtoExtra.MieruTrafficPattern, (x, v) => ((MieruServer)x).ProtoExtra.MieruTrafficPattern = v as string ?? ""),
+        ]),
+
+        ["ShadowQUIC"] = Def<ShadowQUICServer>("ShadowQUIC", s =>
+        [
+            ..Common(s),
+            F.Text("shadowquic.username", x => ((ShadowQUICServer)x).Username, (x, v) => ((ShadowQUICServer)x).Username = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Password("shadowquic.password", x => ((ShadowQUICServer)x).Password, (x, v) => ((ShadowQUICServer)x).Password = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Text("shadowquic.host", x => ((ShadowQUICServer)x).Host, (x, v) => ((ShadowQUICServer)x).Host = v as string ?? ""),
+            F.Text("shadowquic.alpn", x => ((ShadowQUICServer)x).ProtoExtra.Alpn, (x, v) => ((ShadowQUICServer)x).ProtoExtra.Alpn = v as string ?? ""),
+            F.Text("shadowquic.versions", x => ((ShadowQUICServer)x).ProtoExtra.ShadowQuicVersions, (x, v) => ((ShadowQUICServer)x).ProtoExtra.ShadowQuicVersions = v as string ?? ""),
+            F.Check("shadowquic.udpOverStream", x => ((ShadowQUICServer)x).ProtoExtra.ShadowQuicUdpOverStream, (x, v) => ((ShadowQUICServer)x).ProtoExtra.ShadowQuicUdpOverStream = v as bool? ?? false),
+            F.Check("shadowquic.zeroRtt", x => ((ShadowQUICServer)x).ProtoExtra.ShadowQuicZeroRtt, (x, v) => ((ShadowQUICServer)x).ProtoExtra.ShadowQuicZeroRtt = v as bool? ?? false),
+        ]),
+
+        ["TrustTunnel"] = Def<TrustTunnelServer>("TrustTunnel", s =>
+        [
+            ..Common(s),
+            F.Text("trusttunnel.username", x => ((TrustTunnelServer)x).Username, (x, v) => ((TrustTunnelServer)x).Username = v as string ?? ""),
+            F.Password("trusttunnel.password", x => ((TrustTunnelServer)x).Password, (x, v) => ((TrustTunnelServer)x).Password = v as string ?? ""),
+            F.Text("trusttunnel.host", x => ((TrustTunnelServer)x).Host, (x, v) => ((TrustTunnelServer)x).Host = v as string ?? ""),
+            F.Text("trusttunnel.alpn", x => ((TrustTunnelServer)x).ProtoExtra.Alpn, (x, v) => ((TrustTunnelServer)x).ProtoExtra.Alpn = v as string ?? ""),
+            F.Text("trusttunnel.cert", x => ((TrustTunnelServer)x).Cert, (x, v) => ((TrustTunnelServer)x).Cert = v as string ?? ""),
+            F.Check("trusttunnel.quic", x => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelQuic, (x, v) => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelQuic = v as bool? ?? false),
+            F.Check("trusttunnel.healthCheck", x => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelHealthCheck, (x, v) => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelHealthCheck = v as bool? ?? false),
+            F.Text("trusttunnel.maxConnections", x => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelMaxConnections, (x, v) => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelMaxConnections = v as int? ?? 0),
+            F.Text("trusttunnel.minStreams", x => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelMinStreams, (x, v) => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelMinStreams = v as int? ?? 0),
+            F.Text("trusttunnel.maxStreams", x => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelMaxStreams, (x, v) => ((TrustTunnelServer)x).ProtoExtra.TrustTunnelMaxStreams = v as int? ?? 0),
+        ]),
+
         ["SSH"] = Def<SSHServer>("SSH", s =>
         [
             ..Common(s),

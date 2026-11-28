@@ -1511,13 +1511,55 @@
   <data name="serverForm.hy2.upMbps" xml:space="preserve">
     <value>Up Mbps</value>
   </data>
-  <data name="serverForm.port" xml:space="preserve">
+          <data name="serverForm.mieru.handshakeMode" xml:space="preserve">
+    <value>Handshake mode</value>
+  </data>
+<data name="serverForm.mieru.multiplexing" xml:space="preserve">
+    <value>Multiplexing</value>
+  </data>
+<data name="serverForm.mieru.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+    <data name="serverForm.mieru.portRange" xml:space="preserve">
+    <value>Port range</value>
+  </data>
+  <data name="serverForm.mieru.trafficPattern" xml:space="preserve">
+    <value>Traffic pattern</value>
+  </data>
+<data name="serverForm.mieru.transport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+<data name="serverForm.mieru.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+<data name="serverForm.port" xml:space="preserve">
     <value>Port</value>
   </data>
   <data name="serverForm.remark" xml:space="preserve">
     <value>Remark</value>
   </data>
-      <data name="serverForm.shadowtls.encryptMethod" xml:space="preserve">
+              <data name="serverForm.shadowquic.alpn" xml:space="preserve">
+    <value>ALPN</value>
+  </data>
+<data name="serverForm.shadowquic.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+<data name="serverForm.shadowquic.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="serverForm.shadowquic.udpOverStream" xml:space="preserve">
+    <value>UDP over stream</value>
+  </data>
+<data name="serverForm.shadowquic.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="serverForm.shadowquic.versions" xml:space="preserve">
+    <value>QUIC versions</value>
+  </data>
+  <data name="serverForm.shadowquic.zeroRtt" xml:space="preserve">
+    <value>0-RTT</value>
+  </data>
+<data name="serverForm.shadowtls.encryptMethod" xml:space="preserve">
     <value>Encryption</value>
   </data>
   <data name="serverForm.shadowtls.host" xml:space="preserve">
@@ -1598,7 +1640,37 @@
   <data name="serverForm.trojan.tlsSecure" xml:space="preserve">
     <value>TLS Secure</value>
   </data>
-  <data name="serverForm.tuic.alpn" xml:space="preserve">
+          <data name="serverForm.trusttunnel.alpn" xml:space="preserve">
+    <value>ALPN</value>
+  </data>
+  <data name="serverForm.trusttunnel.cert" xml:space="preserve">
+    <value>PEM certificate</value>
+  </data>
+  <data name="serverForm.trusttunnel.healthCheck" xml:space="preserve">
+    <value>Health check</value>
+  </data>
+<data name="serverForm.trusttunnel.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+  <data name="serverForm.trusttunnel.maxConnections" xml:space="preserve">
+    <value>Max connections</value>
+  </data>
+    <data name="serverForm.trusttunnel.maxStreams" xml:space="preserve">
+    <value>Max streams</value>
+  </data>
+<data name="serverForm.trusttunnel.minStreams" xml:space="preserve">
+    <value>Min streams</value>
+  </data>
+<data name="serverForm.trusttunnel.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="serverForm.trusttunnel.quic" xml:space="preserve">
+    <value>QUIC</value>
+  </data>
+<data name="serverForm.trusttunnel.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+<data name="serverForm.tuic.alpn" xml:space="preserve">
     <value>ALPN</value>
   </data>
   <data name="serverForm.tuic.congestionControl" xml:space="preserve">

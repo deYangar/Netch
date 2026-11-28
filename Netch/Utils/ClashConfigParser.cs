@@ -190,6 +190,9 @@ public static partial class ClashConfigParser
             "anytls" => MapAnytls(map),
             "shadowtls" => MapShadowTLS(map),
             "http" or "https" => MapHttp(map),
+            "trusttunnel" => MapTrustTunnel(map),
+            "mieru" => MapMieru(map),
+            "shadowquic" => MapShadowQUIC(map),
             _ => throw new NotSupportedException($"Clash proxy type \"{type}\" is not supported")
         };
 
@@ -568,6 +571,65 @@ public static partial class ClashConfigParser
             server.ProtoExtra.SshHostKeyAlgorithms = string.Join(",", algorithms.Where(a => a != null));
         if (GetStrOrNull(map, "client-version") is { } clientVersion)
             server.ProtoExtra.SshClientVersion = clientVersion;
+        return server;
+    }
+
+    private static TrustTunnelServer MapTrustTunnel(Dictionary<object, object?> map)
+    {
+        var server = new TrustTunnelServer
+        {
+            Username = GetStrOrNull(map, "username") ?? "",
+            Password = GetStr(map, "password") ?? "",
+            Host = GetStrOrNull(map, "sni"),
+            Cert = GetStrOrNull(map, "certificate")
+        };
+        var extra = server.ProtoExtra;
+        extra.TrustTunnelQuic = GetBool(map, "quic");
+        extra.TrustTunnelHealthCheck = GetBool(map, "health-check");
+        extra.TrustTunnelMaxConnections = GetInt(map, "max-connections");
+        extra.TrustTunnelMinStreams = GetInt(map, "min-streams");
+        extra.TrustTunnelMaxStreams = GetInt(map, "max-streams");
+        ReadCommonTls(map, extra);
+        return server;
+    }
+
+    private static MieruServer MapMieru(Dictionary<object, object?> map)
+    {
+        var server = new MieruServer
+        {
+            Username = GetStr(map, "username") ?? "",
+            Password = GetStr(map, "password") ?? ""
+        };
+        var extra = server.ProtoExtra;
+        extra.MieruTransport = GetStrOrNull(map, "transport");
+        extra.MieruPortRange = GetStrOrNull(map, "port-range");
+        extra.MieruMultiplexing = GetStrOrNull(map, "multiplexing");
+        extra.MieruHandshakeMode = GetStrOrNull(map, "handshake-mode");
+        extra.MieruTrafficPattern = GetStrOrNull(map, "traffic-pattern");
+        return server;
+    }
+
+    private static ShadowQUICServer MapShadowQUIC(Dictionary<object, object?> map)
+    {
+        var server = new ShadowQUICServer
+        {
+            Username = GetStr(map, "username") ?? "",
+            Password = GetStr(map, "password") ?? "",
+            Host = GetStrOrNull(map, "sni")
+        };
+        var extra = server.ProtoExtra;
+        if (GetList(map, "quic-versions") is { Count: > 0 } versions)
+            extra.ShadowQuicVersions = string.Join(",", versions.Where(v => v != null));
+        extra.ShadowQuicUdpOverStream = GetBool(map, "udp-over-stream");
+        extra.ShadowQuicZeroRtt = GetBool(map, "zero-rtt");
+        extra.ShadowQuicKeepAliveInterval = GetInt(map, "keep-alive-interval");
+        extra.ShadowQuicCwnd = GetInt(map, "cwnd");
+        extra.ShadowQuicMaxDatagramFrameSize = GetInt(map, "max-datagram-frame-size");
+        extra.ShadowQuicMaxOpenStreams = GetInt(map, "max-open-streams");
+        extra.ShadowQuicRecvWindowConn = GetInt(map, "recv-window-conn");
+        extra.ShadowQuicRecvWindow = GetInt(map, "recv-window");
+        extra.ShadowQuicDisableMtuDiscovery = GetBool(map, "disable-mtu-discovery");
+        ReadCommonTls(map, extra);
         return server;
     }
 
