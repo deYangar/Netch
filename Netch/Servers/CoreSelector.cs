@@ -117,6 +117,23 @@ public static class CoreSelector
                 return pluginOptions.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Any(option => option.Equals("mode=quic", StringComparison.OrdinalIgnoreCase));
 
+            // ShadowTLS v1：mihomo 不支持（上游同款拒绝），sing-box 支持（实测 S24）
+            case ShadowTLSServer { ProtoExtra.ShadowTlsVersion: 1 }:
+                return true;
+
+            // HTTP 多值 header / 多值 ALPN / 指纹：sing-box 支持多值 headers（实测 S26）
+            case HttpServer http when http.ProtoExtra.HttpHeaders != null:
+            {
+                var headerCount = http.ProtoExtra.HttpHeaders
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+                var headerMultiValue = http.ProtoExtra.HttpHeaders
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(line => line.Split(':', 2) is { Length: 2 } parts && parts[1].Contains(','));
+                return headerMultiValue || headerCount > 3 ||
+                       (http.GetAlpn() is { Count: > 1 }) ||
+                       !string.IsNullOrEmpty(http.GetFingerprint());
+            }
+
             // mKCP、grpc、明文 VMess 等其余 mihomo 全部承接（实测 #20/#21/#54 等）
             default:
                 return false;

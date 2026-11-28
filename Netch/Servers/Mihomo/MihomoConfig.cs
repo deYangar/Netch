@@ -362,6 +362,14 @@ public static class MihomoConfig
                 ConfigureSsh(proxy, ssh);
                 break;
 
+            case ShadowTLSServer shadowTls:
+                ConfigureShadowTls(proxy, shadowTls);
+                break;
+
+            case HttpServer http:
+                ConfigureHttp(proxy, http);
+                break;
+
             default:
                 throw new MessageException(I18N.TF("mihomo.nodeTypeNotSupported0", server.Type));
         }
@@ -775,6 +783,70 @@ public static class MihomoConfig
         if (!string.IsNullOrEmpty(server.ProtoExtra.SshHostKeyAlgorithms))
             proxy["host-key-algorithms"] = server.ProtoExtra.SshHostKeyAlgorithms
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private static void ConfigureShadowTls(Dictionary<string, object?> proxy, ShadowTLSServer server)
+    {
+        var extra = server.ProtoExtra;
+        var version = extra.ShadowTlsVersion is >= 1 and <= 3 ? extra.ShadowTlsVersion.Value : 3;
+        if (version == 1)
+            // mihomo 不支持 ShadowTLS v1（实测 #49 只有 v3 过；上游同样抛）——调度已进 sing-box，这里防御
+            throw new MessageException(I18N.T("mihomo.shadowTlsV1NotSupported"));
+        if (string.IsNullOrEmpty(extra.ShadowTlsPassword))
+            throw new MessageException(I18N.T("mihomo.shadowTlsPasswordRequired"));
+
+        proxy["type"] = "ss";
+        proxy["cipher"] = server.EncryptMethod;
+        proxy["password"] = server.Password;
+        if (extra.Uot == true)
+        {
+            proxy["udp-over-tcp"] = true;
+            proxy["udp-over-tcp-version"] = 2;
+        }
+
+        var pluginOpts = new Dictionary<string, object?>
+        {
+            ["version"] = version,
+            ["password"] = extra.ShadowTlsPassword,
+            ["host"] = server.GetSni() ?? server.Hostname
+        };
+        var alpn = server.GetAlpn();
+        if (alpn is { Count: > 0 })
+            pluginOpts["alpn"] = alpn;
+        if (server.GetAllowInsecure() ?? Global.Settings.V2RayConfig.AllowInsecure)
+            pluginOpts["skip-cert-verify"] = true;
+
+        proxy["plugin"] = "shadow-tls";
+        proxy["plugin-opts"] = pluginOpts;
+
+        var fp = server.GetFingerprint();
+        if (!string.IsNullOrEmpty(fp) && fp != "none")
+            proxy["client-fingerprint"] = fp;
+    }
+
+    private static void ConfigureHttp(Dictionary<string, object?> proxy, HttpServer server)
+    {
+        if (!string.IsNullOrEmpty(server.Username)) proxy["username"] = server.Username;
+        if (!string.IsNullOrEmpty(server.Password)) proxy["password"] = server.Password;
+        if (!string.IsNullOrEmpty(server.ProtoExtra.HttpHeaders))
+        {
+            var headers = server.ProtoExtra.HttpHeaders
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line.Split(':', 2))
+                .Where(parts => parts.Length == 2)
+                .ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim());
+            if (headers.Count > 0)
+                proxy["headers"] = headers;
+        }
+
+        ConfigureTls(proxy, server, "sni");
+
+        // 多值 header / 多值 ALPN / 指纹 → sing-box（上游 UsesSingbox 触发条件）
+        var alpn = server.GetAlpn();
+        var headerCount = server.ProtoExtra.HttpHeaders?
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length ?? 0;
+        if (alpn is { Count: > 1 } || headerCount > 3 || !string.IsNullOrEmpty(server.GetFingerprint()))
+            throw new MessageException(I18N.T("mihomo.httpIncrementalNotSupported"));
     }
 
     /// <summary>IPv6 安全的 host 提取（上游 ProxyUri.Host 同款；阶段 8 随 ProxyUri 工具类统一）</summary>
