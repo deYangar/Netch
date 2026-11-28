@@ -96,7 +96,8 @@ public class I18NTests
             "stun.list",
             "clash.meta",
             "qq.com",
-            "services.msc"
+            "services.msc",
+            "sni.example.com"
         };
 
         var unresolved = new Dictionary<string, string>();

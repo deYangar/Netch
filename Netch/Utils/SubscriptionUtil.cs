@@ -47,7 +47,21 @@ public static class SubscriptionUtil
 
             lock (ServerLock)
             {
+                // 节点级自定义内核绑定按 Type+Remark 回填（阶段 9：订阅整组替换会丢节点级字段，
+                // 以「协议+备注」为身份键；订阅级绑定存 Subscription 对象天然不丢）
+                var bindings = Global.Settings.Server
+                    .Where(server => server.Group.Equals(item.Remark) && server.ProtoExtra.CustomCoreId != null)
+                    .GroupBy(server => (server.Type, server.Remark))
+                    .ToDictionary(g => g.Key, g => g.First().ProtoExtra.CustomCoreId);
+
                 Global.Settings.Server.RemoveAll(server => server.Group.Equals(item.Remark));
+
+                foreach (var server in servers)
+                {
+                    if (bindings.TryGetValue((server.Type, server.Remark), out var bound))
+                        server.ProtoExtra.CustomCoreId = bound;
+                }
+
                 Global.Settings.Server.AddRange(servers);
             }
 

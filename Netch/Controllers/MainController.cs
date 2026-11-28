@@ -341,7 +341,7 @@ public static class MainController
     {
         var decision = CoreSelector.Decide(server, Mode);
         CurrentDecision = decision;
-        return CoreSelector.CreateController(decision);
+        return CoreSelector.CreateController(decision, server);
     }
 
     /// <summary>
