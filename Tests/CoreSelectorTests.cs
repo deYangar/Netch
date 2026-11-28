@@ -177,13 +177,13 @@ public class CoreSelectorTests
     }
 
     [TestMethod]
-    public void ProcessMode_WithFilterDNS_RoutesMihomoBackToSingbox()
+    public void ProcessMode_WithFilterDNS_KeepsMihomo()
     {
-        // 阶段 5 前：needs.Dns 的 mihomo 回落 sing-box
+        // 阶段 5 后：DNS 接管 mihomo 已承接（ViaListener，P1 探针定案），needs.Dns 不再回落
         var mode = new Redirector { FilterDNS = true };
         var decision = CoreSelector.Decide(new ShadowsocksServer(), mode);
-        Assert.AreEqual(CoreKind.Singbox, decision.Kind);
-        Assert.AreEqual("core.fallback.needDataPlane", decision.ReasonKey);
+        Assert.AreEqual(CoreKind.Mihomo, decision.Kind);
+        Assert.AreEqual("", decision.ReasonKey);
     }
 
     [TestMethod]
