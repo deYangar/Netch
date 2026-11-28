@@ -11,7 +11,8 @@ namespace Netch.Servers;
 
 public class SingboxController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider
 {
-    public SingboxController() : base("sing-box.exe")
+    /// <summary>内置传 null；阶段 9 自定义内核（SingboxConfig 模式）传用户自己的 sing-box 路径</summary>
+    public SingboxController(string? executablePath = null) : base(executablePath ?? "sing-box.exe")
     {
     }
 

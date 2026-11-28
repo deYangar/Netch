@@ -3,8 +3,10 @@ using Netch.Interfaces;
 using Netch.Localization;
 using Netch.Models;
 using Netch.Models.Modes;
+using Netch.Models.Modes.ProcessMode;
 using Netch.Models.Modes.TunMode;
 using Netch.Services;
+using Netch.Servers.Mihomo;
 
 namespace Netch.Servers;
 
@@ -35,48 +37,141 @@ public sealed record CoreDecision(CoreKind Kind, string ReasonKey = "", bool Dow
 /// </summary>
 public static class CoreSelector
 {
-    /// <summary>
-    ///     仅看节点特性（= 上游 SelectBuiltInCore）。阶段 1 为现有双核规则的平移（行为不变硬要求）；
-    ///     阶段 3 换成三核最终路由表（上游决策树）
-    /// </summary>
-    public static CoreKind Select(Server server)
+    /// <summary>xhttp 的合法 mode 值域（VLESS 简化形态判定用，上游 Constants.XhttpMode 同款）</summary>
+    private static readonly HashSet<string> XhttpModes = new(StringComparer.Ordinal)
     {
-        switch (server)
-        {
-            // xhttp 优先于安全层判定：reality+xhttp 组合仅 Xray 同时支持两种能力（sing-box 无 xhttp 传输）
-            case VLESSServer { TransferProtocol: "xhttp" }:
-            case VMessServer { TransferProtocol: "xhttp" }:
-                return CoreKind.Xray;
+        "", "none", "auto", "packet-up", "stream-up", "stream-one"
+    };
 
-            case AnytlsServer or Hysteria2Server or TUICServer:
-            case VLESSServer { TLSSecureType: "reality" }:
-                return CoreKind.Singbox;
-
-            // SSR 是 v2ray-sn 自建改造版私有能力，随槽位退役（2026-10-31 拍板 A：明确报不再支持）
-            case ShadowsocksRServer:
-            // 旧 XTLS flow（xtls-rprx-direct）Xray 1.8+ 已删除，服务端生态已死：明确报不再支持
-            case VLESSServer { TLSSecureType: "xtls" }:
-            case TrojanServer { TLSSecureType: "xtls" }:
-            // 裸 QUIC 传输双死：sing-box 从未实现；随包 Xray 26.10.21 已删除该传输
-            // （实测 xray run -test 原文「QUIC transport … has been removed」，2026-10-31 施工探针）
-            case VMessServer { TransferProtocol: "quic" }:
-                throw new MessageException(I18N.TF("controller.serverType0NotSupported", server.Type));
-
-            // 协议语义在 sing-box 无等价实现，自动兜底 Xray（复用 V2rayConfigUtils 生成器）
-            // （tcp+http 伪装 / mKCP 传输 sing-box 均未实现或无法表达；明文 Trojan 非 sing-box 支持形态）
-            case VMessServer { TransferProtocol: "tcp", FakeType: "http" }:
-            case VMessServer { TransferProtocol: "kcp" }:
-            case TrojanServer { TLSSecureType: "none" }:
-                return CoreKind.Xray;
-
-            default:
-                return CoreKind.Singbox;
-        }
+    /// <summary>节点是否使用 XHTTP 传输（VMess/VLESS/Trojan/SS + network=xhttp；上游 UsesXhttp 同款）</summary>
+    public static bool UsesXhttp(Server server)
+    {
+        return server.GetNetwork() == "xhttp" && server is VLESSServer or VMessServer or TrojanServer or ShadowsocksServer;
     }
 
     /// <summary>
-    ///     全量决策（§3.1 S1~S7）。阶段 1：S1/S2 空实现；S3 只处理 TUN（不可回落保持原判 +
-    ///     Downgraded 标记，调用方断言 Singbox——阶段 1 行为不变硬要求，阶段 3 起闸门完整接管）
+    ///     VLESS「简化形态」判定（§1.1 的 8 条，MihomoConfig.CanUseMihomoXhttp；extra/ECH/
+    ///     VLESS encryption 字段阶段 8 引入，未配置即通过）
+    /// </summary>
+    internal static bool CanUseMihomoXhttp(VLESSServer server)
+    {
+        return MihomoConfig.CanUseMihomoXhttp(server);
+    }
+
+    /// <summary>
+    ///     仅看节点特性（= 上游 SelectBuiltInCore，2026-11-29 拍板 ⑤：Xray 和上游一致只接 XHTTP）：
+    ///     ① xhttp → VLESS 简化形态给 mihomo，其余给 Xray；② 命中「mihomo 表达不了」→ sing-box；
+    ///     ③ 其余全部 → mihomo（默认）。SSR/xtls 维持明确报不支持
+    /// </summary>
+    public static CoreKind Select(Server server)
+    {
+        // VLESS xtls / Trojan xtls（旧 flow xtls-rprx-direct，10-31 结论维持）：明确报不再支持
+        if (server is VLESSServer { TLSSecureType: "xtls" } or TrojanServer { TLSSecureType: "xtls" })
+            throw new MessageException(I18N.TF("controller.serverType0NotSupported", server.Type));
+
+        // ① xhttp 优先于安全层判定：reality+xhttp 组合仅 Xray 同时支持两种能力（sing-box 无 xhttp 传输）
+        if (UsesXhttp(server))
+        {
+            if (server is VLESSServer vless && CanUseMihomoXhttp(vless))
+                return CoreKind.Mihomo;
+            return CoreKind.Xray;
+        }
+
+        // ② 上游 UsesSingbox 的「mihomo 表达不了」清单（阶段 3 现有字段可判定的子集；
+        //    Naive/MASQUE/自定义 PEM/UoT/Hysteria2 增量/ShadowTLS v1/SSH client-version 随阶段 8 补入）
+        if (UsesSingbox(server))
+            return CoreKind.Singbox;
+
+        // ③ 其余全部 → mihomo（默认）。tcp+http 伪装、开 V2Ray Mux 也在这里（拍板 ⑤）：
+        //    由 MihomoConfig.ConfigureV2ray 的「不支持即抛」给出指向出路的明确错误，内置 Xray 不再兜底
+        return CoreKind.Mihomo;
+    }
+
+    /// <summary>
+    ///     上游 UsesSingbox 触发条件（逐条都是 mihomo 缺的能力；实测依据见附录 B）：
+    ///     阶段 3 实现现有字段可判定的子集，其余随阶段 8 的新字段/新协议补入
+    /// </summary>
+    private static bool UsesSingbox(Server server)
+    {
+        switch (server)
+        {
+            // QUIC 传输带 TLS 由 sing-box 承载（实测 E10：sing-box 1.14.4 支持 transport quic；
+            // 裸 QUIC 无 TLS 两核都不支持——生成器 sing-box 侧报 TLS required）
+            case VMessServer or VLESSServer or TrojanServer when server.GetNetwork() == "quic":
+                return true;
+
+            // 明文 Trojan：非 sing-box 经典支持形态之外的由 mihomo 接（实测 T02：sing-box 支持明文 ws Trojan）
+            case TrojanServer { TLSSecureType: "none" }:
+                return true;
+
+            // VMess h2 且无 TLS：sing-box 支持明文 http 传输（实测 T05），mihomo 的 h2 走 TLS 才有意义
+            case VMessServer { TransferProtocol: "h2", TLSSecureType: "none" }:
+                return true;
+
+            // WireGuard 双栈接口地址（上游：混用 v4+v6 → sing-box）
+            case WireGuardServer wg:
+                return HasDualStackInterfaceAddress(wg);
+
+            // SS 插件 mode=quic：mihomo 拒绝（实测 E2 #13），sing-box 支持且生成时强制补 tls（§3.4 第 10 条）
+            case ShadowsocksServer { PluginOption: { } pluginOptions }:
+                return pluginOptions.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(option => option.Equals("mode=quic", StringComparison.OrdinalIgnoreCase));
+
+            // mKCP、grpc、明文 VMess 等其余 mihomo 全部承接（实测 #20/#21/#54 等）
+            default:
+                return false;
+        }
+    }
+
+    private static bool HasDualStackInterfaceAddress(WireGuardServer server)
+    {
+        var addresses = server.LocalAddresses?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (addresses == null)
+            return false;
+
+        var hasV4 = false;
+        var hasV6 = false;
+        foreach (var address in addresses)
+        {
+            var candidate = address.Split('/')[0];
+            if (System.Net.IPAddress.TryParse(candidate, out var ip))
+            {
+                hasV4 |= ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork;
+                hasV6 |= ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+            }
+        }
+
+        return hasV4 && hasV6;
+    }
+
+    /// <summary>
+    ///     mihomo 回落 sing-box 的前提：节点能被 sing-box 表达（SingboxConfigUtils 能生成）。
+    ///     不能表达返回 false——TUN 场景保持原判标 Downgraded（断言报错）；
+    ///     DNS/规则场景直接抛错说明原因，不静默（§3.1 S5）
+    /// </summary>
+    private static bool SingboxExpressible(Server server)
+    {
+        return server switch
+        {
+            // sing-box 生成器不承接的：SSR（阶段 8 恢复也只经 mihomo）、tcp+http 伪装、mkcp、quic 传输（生成器阶段 8 补）
+            ShadowsocksRServer => false,
+            VMessServer { TransferProtocol: "tcp", FakeType: "http" } => false,
+            VMessServer { TransferProtocol: "kcp" } => false,
+            VMessServer { TransferProtocol: "quic" } => false,
+            VLESSServer { TransferProtocol: "quic" } => false,
+
+            // 其余 sing-box 现有生成器全量覆盖（SS/Trojan TLS/VMess 常规/VLESS 常规与 reality/AnyTLS/Hy2/TUIC/SOCKS/SSH/WireGuard）
+            ShadowsocksServer or TrojanServer or VMessServer or VLESSServer or AnytlsServer
+                or Hysteria2Server or TUICServer or Socks5Server or SSHServer or WireGuardServer => true,
+
+            _ => false
+        };
+    }
+
+    /// <summary>
+    ///     全量决策（§3.1 S1~S7）。S1/S2 阶段 9；S3 数据面闸门：TUN 恒 sing-box（可表达则回落，
+    ///     不可表达保持原判标 Downgraded 由调用方断言）；DNS/规则需求时 mihomo 回落 sing-box
+    ///     （阶段 5/6 逐步拆掉）
     /// </summary>
     public static CoreDecision Decide(Server primary, Mode? mode)
     {
@@ -87,15 +182,50 @@ public static class CoreSelector
         var reason = "";
         var downgraded = false;
 
-        // S3: 模式数据面闸门。TUN 恒 sing-box（长期规则）；needs.Dns/Rules 的回落条件随阶段 5/6 接管
-        if (mode is TunMode && kind != CoreKind.Singbox)
+        // S3: 模式数据面闸门
+        if (mode != null && kind == CoreKind.Mihomo)
         {
+            var needsDns = mode is Redirector redirector ? (redirector.FilterDNS ?? Global.Settings.Redirector.FilterDNS) : false;
+            var needsRules = mode is Redirector { Rules: { Count: > 0 } };
+
+            if (mode is TunMode)
+            {
+                // TUN 恒 sing-box；能表达则回落，不能则保持原判（调用方断言报「TUN 仅支持 sing-box 可表达的节点」）
+                if (SingboxExpressible(primary))
+                {
+                    kind = CoreKind.Singbox;
+                    reason = "core.fallback.tunNeedsSingbox";
+                }
+                else
+                {
+                    reason = "core.fallback.tunNeedsSingbox";
+                    downgraded = true;
+                }
+            }
+            else if (needsDns || needsRules)
+            {
+                // DNS 接管 / 路由规则数据面 mihomo 尚未实现（阶段 5/6）：回落 sing-box；
+                // 不能被 sing-box 表达的节点保持原判——运行时的 DNS 未分流/规则拒绝在编排层显式处理
+                if (SingboxExpressible(primary))
+                {
+                    kind = CoreKind.Singbox;
+                    reason = "core.fallback.needDataPlane";
+                }
+                else
+                {
+                    downgraded = true;
+                }
+            }
+        }
+        else if (mode is TunMode && kind != CoreKind.Singbox)
+        {
+            // 非 mihomo 判定（Xray 等）+ TUN：保持原判，调用方断言（行为与阶段 1 一致）
             reason = "core.fallback.tunNeedsSingbox";
             downgraded = true;
         }
 
         // S4: 节点特性调度（Select 已含）
-        // S5: 数据面能力校验逐级回落（阶段 3 起 mihomo 参与后完整实现）
+        // S5: 数据面能力校验逐级回落（Mihomo→Singbox 见 S3；Xray 不承接数据面，显式拒绝在编排层）
 
         var decision = new CoreDecision(kind, reason, downgraded);
 
@@ -118,7 +248,6 @@ public static class CoreSelector
         {
             CoreKind.Singbox => "kernel.singbox",
             CoreKind.Xray => "kernel.xray",
-            // 阶段 3 随 ExternalResourceService 注册启用；阶段 1 不会路由到 mihomo
             CoreKind.Mihomo => "kernel.mihomo",
             _ => null
         };
@@ -130,7 +259,8 @@ public static class CoreSelector
         {
             CoreKind.Singbox => new SingboxController(),
             CoreKind.Xray => new XrayController(),
-            // 阶段 3 接入 MihomoController；阶段 9 接入 ExternalCliController
+            CoreKind.Mihomo => new MihomoController(),
+            // 阶段 9 接入 ExternalCliController
             _ => throw new MessageException(I18N.TF("controller.serverType0NotSupported", decision.Kind.ToString()))
         };
     }

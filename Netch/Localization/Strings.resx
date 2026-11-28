@@ -786,10 +786,19 @@
   <data name="controller.uninstallFailed" xml:space="preserve">
     <value>Uninstall failed</value>
   </data>
-  <data name="controller.youCanDownloadSettingsKernel" xml:space="preserve">
+    <data name="controller.xrayOnlyXhttp" xml:space="preserve">
+    <value>The built-in Xray kernel only serves XHTTP servers. Bind a custom Xray core to this node or switch to a supported server</value>
+  </data>
+<data name="controller.youCanDownloadSettingsKernel" xml:space="preserve">
     <value>You can download it on the settings Kernel page, or place the official kernel executable in the bin directory yourself</value>
   </data>
-      <data name="env.actionOpenDirectory" xml:space="preserve">
+        <data name="core.fallback.needDataPlane" xml:space="preserve">
+    <value>mode needs DNS takeover or routing rules (handled by sing-box)</value>
+  </data>
+  <data name="core.fallback.tunNeedsSingbox" xml:space="preserve">
+    <value>TUN mode is only supported by sing-box</value>
+  </data>
+<data name="env.actionOpenDirectory" xml:space="preserve">
     <value>Open directory</value>
   </data>
   <data name="env.actionOpenServices" xml:space="preserve">
@@ -923,6 +932,9 @@
   </data>
   <data name="env.yes" xml:space="preserve">
     <value>Yes</value>
+  </data>
+  <data name="external.kernel.mihomo" xml:space="preserve">
+    <value>mihomo</value>
   </data>
 <data name="home.addServerFormat" xml:space="preserve">
     <value>Add [{0}] Server</value>
@@ -1205,7 +1217,76 @@
 
 {0}</value>
   </data>
-  <data name="modeEditor.addRule" xml:space="preserve">
+    <data name="mihomo.checkFailed" xml:space="preserve">
+    <value>The mihomo configuration check failed.</value>
+  </data>
+  <data name="mihomo.checkStartFailed" xml:space="preserve">
+    <value>Could not start the mihomo configuration check.</value>
+  </data>
+  <data name="mihomo.checkTimeout" xml:space="preserve">
+    <value>The mihomo configuration check timed out.</value>
+  </data>
+  <data name="mihomo.grpcHostNotSupported" xml:space="preserve">
+    <value>mihomo does not support a gRPC camouflage host on this node. Update the server transport.</value>
+  </data>
+  <data name="mihomo.hasExited" xml:space="preserve">
+    <value>mihomo has exited.</value>
+  </data>
+  <data name="mihomo.hopIntervalTooShort" xml:space="preserve">
+    <value>Hop interval must be at least 5 seconds.</value>
+  </data>
+  <data name="mihomo.missingUuid0" xml:space="preserve">
+    <value>The {0} node is missing a UUID.</value>
+  </data>
+  <data name="mihomo.nodeTypeNotSupported0" xml:space="preserve">
+    <value>mihomo does not support node type {0}.</value>
+  </data>
+  <data name="mihomo.realityNotPreservable" xml:space="preserve">
+    <value>mihomo cannot preserve this REALITY configuration.</value>
+  </data>
+  <data name="mihomo.seeLog0" xml:space="preserve">
+    <value>See {0} for details.</value>
+  </data>
+  <data name="mihomo.socksHandshakeFailed" xml:space="preserve">
+    <value>The local SOCKS5 handshake failed.</value>
+  </data>
+  <data name="mihomo.socksPortInUse0" xml:space="preserve">
+    <value>Local port {0} is not available.</value>
+  </data>
+  <data name="mihomo.ssPluginCertRequired" xml:space="preserve">
+    <value>The Shadowsocks plugin node requires a verifiable TLS certificate.</value>
+  </data>
+  <data name="mihomo.ssPluginNotSupported0" xml:space="preserve">
+    <value>mihomo does not support the Shadowsocks plugin {0}.</value>
+  </data>
+  <data name="mihomo.sshClientVersionNotSupported" xml:space="preserve">
+    <value>mihomo does not support custom SSH client version.</value>
+  </data>
+  <data name="mihomo.startFailed0" xml:space="preserve">
+    <value>mihomo failed to start. {0}</value>
+  </data>
+  <data name="mihomo.tcpHttpCamouflageNotSupported" xml:space="preserve">
+    <value>TCP HTTP camouflage is not supported by the built-in kernels. Bind a custom Xray core to this node (Settings), or change the transport</value>
+  </data>
+  <data name="mihomo.tlsTypeNotSupported0" xml:space="preserve">
+    <value>mihomo does not support TLS type {0}.</value>
+  </data>
+  <data name="mihomo.transportNotSupported0" xml:space="preserve">
+    <value>mihomo does not support the {0} transport for this node. Update the server transport.</value>
+  </data>
+  <data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
+    <value>Legacy V2Ray Mux is not supported by the built-in kernels. Bind a custom Xray core to this node (Settings), or turn Mux off</value>
+  </data>
+  <data name="mihomo.wgInvalidAddress" xml:space="preserve">
+    <value>The WireGuard local interface address is invalid.</value>
+  </data>
+  <data name="mihomo.wgMissingAddress" xml:space="preserve">
+    <value>The WireGuard node is missing a local interface address.</value>
+  </data>
+  <data name="mihomo.xhttpOnlyVless" xml:space="preserve">
+    <value>mihomo only takes VLESS xhttp servers; this node is routed to Xray.</value>
+  </data>
+<data name="modeEditor.addRule" xml:space="preserve">
     <value>Add rule</value>
   </data>
   <data name="modeEditor.checkedMatcherRequiresAtLeast" xml:space="preserve">
