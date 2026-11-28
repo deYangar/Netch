@@ -764,6 +764,9 @@
   <data name="controller.serverType0NotSupported" xml:space="preserve">
     <value>{0} 协议不再支持</value>
   </data>
+  <data name="controller.kernel0NoRouteRules" xml:space="preserve">
+    <value>当前内核不支持路由规则，请更换为 sing-box 可表达的节点，或清空该模式的规则</value>
+  </data>
   <data name="controller.starting0" xml:space="preserve">
     <value>正在启动 {0}</value>
   </data>
@@ -919,6 +922,9 @@
   </data>
   <data name="main.downloadedFileHasWrongHash" xml:space="preserve">
     <value>下载的文件哈希不正确</value>
+  </data>
+  <data name="main.kernelDnsNotTakenOver" xml:space="preserve">
+    <value>DNS 未分流</value>
   </data>
   <data name="main.kernelExitedUnexpectedlyRestarting0" xml:space="preserve">
     <value>内核意外退出，正在重启（{0}/{1}）</value>
