@@ -56,10 +56,13 @@ public static partial class ClashConfigParser
 
         if (rootMap.TryGetValue("proxies", out var proxiesObj) && proxiesObj as List<object?> is { } proxies)
         {
-            foreach (var node in proxies)
+            foreach (var rawNode in proxies)
             {
                 try
                 {
+                    // shadow-tls 插件形态（type: ss + plugin: shadow-tls）先转独立 ShadowTLSServer 再走通用映射
+                    var node = IsShadowTlsPlugin(rawNode) ? ConvertShadowTlsPluginNode(rawNode) : rawNode;
+
                     if (MapNode(node) is { } server)
                         result.Servers.Add(server);
                 }
@@ -128,6 +131,38 @@ public static partial class ClashConfigParser
 
     #region proxies 节点映射（Clash 字段名 → Netch Server，subconverter 语义）
 
+    /// <summary>Clash 的 ShadowTLS 是 type: ss + plugin: shadow-tls 形态（阶段 8：转独立协议 ShadowTLSServer）</summary>
+    private static bool IsShadowTlsPlugin(object? node)
+    {
+        return node is Dictionary<object, object?> map &&
+               GetStr(map, "type") == "ss" &&
+               GetStr(map, "plugin") == "shadow-tls";
+    }
+
+    private static object? ConvertShadowTlsPluginNode(object? node)
+    {
+        if (node is not Dictionary<object, object?> map)
+            return node;
+
+        var opts = GetMap(map, "plugin-opts");
+        var converted = new Dictionary<object, object?>(map)
+        {
+            ["type"] = "shadowtls",
+            ["cipher"] = GetStr(map, "cipher"),
+            ["password"] = GetStr(map, "password")
+        };
+        // 插件参数提升为顶层（shadowtls 节点语义）
+        if (opts != null)
+        {
+            converted["shadow-tls-version"] = GetInt(opts, "version") ?? 3;
+            converted["shadow-tls-password"] = GetStr(opts, "password");
+            if (GetStr(opts, "host") is { } host)
+                converted["sni"] = host;
+        }
+
+        return converted;
+    }
+
     private static Server? MapNode(object? node)
     {
         if (node as Dictionary<object, object?> is not { } map)
@@ -153,6 +188,8 @@ public static partial class ClashConfigParser
             "wireguard" => MapWireGuard(map),
             "ssh" => MapSSH(map),
             "anytls" => MapAnytls(map),
+            "shadowtls" => MapShadowTLS(map),
+            "http" or "https" => MapHttp(map),
             _ => throw new NotSupportedException($"Clash proxy type \"{type}\" is not supported")
         };
 
@@ -531,6 +568,43 @@ public static partial class ClashConfigParser
             server.ProtoExtra.SshHostKeyAlgorithms = string.Join(",", algorithms.Where(a => a != null));
         if (GetStrOrNull(map, "client-version") is { } clientVersion)
             server.ProtoExtra.SshClientVersion = clientVersion;
+        return server;
+    }
+
+    private static ShadowTLSServer MapShadowTLS(Dictionary<object, object?> map)
+    {
+        var server = new ShadowTLSServer
+        {
+            EncryptMethod = NormalizeSsCipher(GetStr(map, "cipher")) ?? SSGlobal.EncryptMethods[4],
+            Password = GetStr(map, "password") ?? "",
+            Host = GetStrOrNull(map, "sni")
+        };
+        var version = GetInt(map, "shadow-tls-version") ?? 3;
+        if (version is >= 1 and <= 3)
+            server.ProtoExtra.ShadowTlsVersion = version;
+        if (GetStrOrNull(map, "shadow-tls-password") is { } tlsPassword)
+            server.ProtoExtra.ShadowTlsPassword = tlsPassword;
+        return server;
+    }
+
+    private static HttpServer MapHttp(Dictionary<object, object?> map)
+    {
+        var server = new HttpServer
+        {
+            Username = GetStrOrNull(map, "username") ?? "",
+            Password = GetStrOrNull(map, "password") ?? "",
+            Host = GetStrOrNull(map, "sni"),
+            TLSSecureType = GetBool(map, "tls") == true || GetStr(map, "type") == "https" ? "tls" : "none"
+        };
+        if (GetMap(map, "headers") is { } headers)
+        {
+            // Clash headers 是键值映射；每行一个 Name: Value（多值用逗号→ sing-box 桶）
+            var lines = headers.Where(kv => kv.Key != null)
+                .Select(kv => $"{kv.Key}: {kv.Value}");
+            server.ProtoExtra.HttpHeaders = string.Join("\n", lines);
+        }
+
+        ReadCommonTls(map, server.ProtoExtra);
         return server;
     }
 

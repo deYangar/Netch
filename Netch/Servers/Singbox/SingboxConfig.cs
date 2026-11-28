@@ -299,6 +299,10 @@ public class SingboxOutbound
     [JsonPropertyName("obfs")]
     public SingboxHysteria2Obfs? Obfs { get; set; }
 
+    /// <summary>ShadowTLS 内层 ss 出站的 detour（指向 shadowtls 握手出站 tag）</summary>
+    [JsonPropertyName("detour")]
+    public string? Detour { get; set; }
+
     [JsonPropertyName("server_ports")]
     public string? ServerPorts { get; set; }
 

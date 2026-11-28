@@ -44,7 +44,6 @@ public static class ServerFormRegistry
             F.Select("ssr.obfs", x => ((ShadowsocksRServer)x).OBFS, (x, v) => ((ShadowsocksRServer)x).OBFS = v as string ?? "",
                 SSRGlobal.OBFSs),
             F.Text("ssr.obfsParam", x => ((ShadowsocksRServer)x).OBFSParam, (x, v) => ((ShadowsocksRServer)x).OBFSParam = v as string ?? ""),
-            F.Notice("ssr.deprecation"),
         ]),
 
         ["SOCKS"] = Def<Socks5Server>("Socks5", s =>
@@ -117,6 +116,34 @@ public static class ServerFormRegistry
             F.Password("anytls.password", x => ((AnytlsServer)x).Password, (x, v) => ((AnytlsServer)x).Password = v as string ?? "",
                 v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
             F.Text("anytls.host", x => ((AnytlsServer)x).Host, (x, v) => ((AnytlsServer)x).Host = v as string ?? ""),
+        ]),
+
+        ["ShadowTLS"] = Def<ShadowTLSServer>("ShadowTLS", s =>
+        [
+            ..Common(s),
+            F.Password("shadowtls.password", x => ((ShadowTLSServer)x).Password, (x, v) => ((ShadowTLSServer)x).Password = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Select("shadowtls.encryptMethod", x => ((ShadowTLSServer)x).EncryptMethod, (x, v) => ((ShadowTLSServer)x).EncryptMethod = v as string ?? "",
+                SSGlobal.EncryptMethods),
+            F.Text("shadowtls.host", x => ((ShadowTLSServer)x).Host, (x, v) => ((ShadowTLSServer)x).Host = v as string ?? ""),
+            F.Select("shadowtls.version", x => ((ShadowTLSServer)x).ProtoExtra.ShadowTlsVersion?.ToString() ?? "3",
+                (x, v) => ((ShadowTLSServer)x).ProtoExtra.ShadowTlsVersion = int.TryParse(v as string, out var sv) ? sv : 3,
+                new List<string> { "2", "3" }),
+            F.Text("shadowtls.tlsPassword", x => ((ShadowTLSServer)x).ProtoExtra.ShadowTlsPassword, (x, v) => ((ShadowTLSServer)x).ProtoExtra.ShadowTlsPassword = v as string ?? ""),
+        ]),
+
+        ["HTTP"] = Def<HttpServer>("HTTP", s =>
+        [
+            ..Common(s),
+            F.Text("http.username", x => ((HttpServer)x).Username, (x, v) => ((HttpServer)x).Username = v as string ?? ""),
+            F.Password("http.password", x => ((HttpServer)x).Password, (x, v) => ((HttpServer)x).Password = v as string ?? ""),
+            F.Select("http.tls", x => ((HttpServer)x).TLSSecureType, (x, v) => ((HttpServer)x).TLSSecureType = v as string ?? "none",
+                new List<string> { "none", "tls" }),
+            F.Text("http.host", x => ((HttpServer)x).Host, (x, v) => ((HttpServer)x).Host = v as string ?? ""),
+            F.Text("http.headers", x => ((HttpServer)x).ProtoExtra.HttpHeaders, (x, v) => ((HttpServer)x).ProtoExtra.HttpHeaders = v as string ?? ""),
+            F.Text("http.alpn", x => ((HttpServer)x).ProtoExtra.Alpn, (x, v) => ((HttpServer)x).ProtoExtra.Alpn = v as string ?? ""),
+            F.Text("http.fingerprint", x => ((HttpServer)x).ProtoExtra.Fingerprint, (x, v) => ((HttpServer)x).ProtoExtra.Fingerprint = v as string ?? ""),
+            F.Check("http.allowInsecure", x => ((HttpServer)x).ProtoExtra.AllowInsecure, (x, v) => ((HttpServer)x).ProtoExtra.AllowInsecure = v as bool? ?? false),
         ]),
 
         ["Hysteria2"] = Def<Hysteria2Server>("Hysteria2", s =>

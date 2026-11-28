@@ -1250,7 +1250,10 @@
   <data name="mihomo.hopIntervalTooShort" xml:space="preserve">
     <value>Hop interval must be at least 5 seconds.</value>
   </data>
-    <data name="mihomo.hysteriaIncrementalNotSupported" xml:space="preserve">
+      <data name="mihomo.httpIncrementalNotSupported" xml:space="preserve">
+    <value>mihomo cannot preserve multi-value headers, multiple ALPNs or fingerprint on this node; it is routed to sing-box</value>
+  </data>
+<data name="mihomo.hysteriaIncrementalNotSupported" xml:space="preserve">
     <value>mihomo does not support these Hysteria2 incremental options; this node is routed to sing-box</value>
   </data>
 <data name="mihomo.missingUuid0" xml:space="preserve">
@@ -1268,7 +1271,13 @@
   <data name="mihomo.seeLog0" xml:space="preserve">
     <value>See {0} for details.</value>
   </data>
-  <data name="mihomo.socksHandshakeFailed" xml:space="preserve">
+      <data name="mihomo.shadowTlsPasswordRequired" xml:space="preserve">
+    <value>Set the ShadowTLS handshake password on this node</value>
+  </data>
+<data name="mihomo.shadowTlsV1NotSupported" xml:space="preserve">
+    <value>mihomo does not support ShadowTLS v1; this node is routed to sing-box</value>
+  </data>
+<data name="mihomo.socksHandshakeFailed" xml:space="preserve">
     <value>The local SOCKS5 handshake failed.</value>
   </data>
   <data name="mihomo.socksPortInUse0" xml:space="preserve">
@@ -1463,7 +1472,31 @@
   <data name="serverForm.hostname" xml:space="preserve">
     <value>Address</value>
   </data>
-  <data name="serverForm.hy2.downMbps" xml:space="preserve">
+              <data name="serverForm.http.allowInsecure" xml:space="preserve">
+    <value>Skip certificate verification</value>
+  </data>
+<data name="serverForm.http.alpn" xml:space="preserve">
+    <value>ALPN</value>
+  </data>
+  <data name="serverForm.http.fingerprint" xml:space="preserve">
+    <value>uTLS fingerprint</value>
+  </data>
+<data name="serverForm.http.headers" xml:space="preserve">
+    <value>Headers (one Name: Value per line)</value>
+  </data>
+<data name="serverForm.http.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+<data name="serverForm.http.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="serverForm.http.tls" xml:space="preserve">
+    <value>TLS</value>
+  </data>
+<data name="serverForm.http.username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+<data name="serverForm.hy2.downMbps" xml:space="preserve">
     <value>Down Mbps</value>
   </data>
   <data name="serverForm.hy2.host" xml:space="preserve">
@@ -1484,7 +1517,22 @@
   <data name="serverForm.remark" xml:space="preserve">
     <value>Remark</value>
   </data>
-  <data name="serverForm.socks5.password" xml:space="preserve">
+      <data name="serverForm.shadowtls.encryptMethod" xml:space="preserve">
+    <value>Encryption</value>
+  </data>
+  <data name="serverForm.shadowtls.host" xml:space="preserve">
+    <value>TLS SNI (handshake host)</value>
+  </data>
+<data name="serverForm.shadowtls.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+    <data name="serverForm.shadowtls.tlsPassword" xml:space="preserve">
+    <value>Handshake password</value>
+  </data>
+<data name="serverForm.shadowtls.version" xml:space="preserve">
+    <value>ShadowTLS version</value>
+  </data>
+<data name="serverForm.socks5.password" xml:space="preserve">
     <value>Password</value>
   </data>
   <data name="serverForm.socks5.remoteHostname" xml:space="preserve">
@@ -1520,10 +1568,7 @@
   <data name="serverForm.ssh.user" xml:space="preserve">
     <value>User</value>
   </data>
-  <data name="serverForm.ssr.deprecation" xml:space="preserve">
-    <value>SSR protocol is no longer maintained and is no longer supported. Consider migrating to Shadowsocks / Trojan / VLESS.</value>
-  </data>
-  <data name="serverForm.ssr.encryptMethod" xml:space="preserve">
+    <data name="serverForm.ssr.encryptMethod" xml:space="preserve">
     <value>Encrypt Method</value>
   </data>
   <data name="serverForm.ssr.obfs" xml:space="preserve">

@@ -56,10 +56,19 @@ public static class SingboxConfigUtils
             // 订阅 Hosts 映射（js 覆写语义）在配置生成时应用：克隆体改写连接目标（SNI 跟随），
             // 原件保留原始域名——改映射停→启即生效；tagMap/delay 回填仍持原件
             var node = ServerDnsResolver.CloneWithHosts(s);
-            object outbound;
+            List<object> outboundGroup;
             try
             {
-                outbound = await BuildServerOutboundAsync(node);
+                if (node is ShadowTLSServer shadowTlsNode)
+                {
+                    // ShadowTLS 双出站：握手出站 tag 固定 "<主tag>-tls"（BuildShadowTlsAsync 里 detour 预置该值）
+                    var (innerSs, tlsOutbound) = await BuildShadowTlsAsync(shadowTlsNode);
+                    outboundGroup = new List<object> { innerSs, tlsOutbound };
+                }
+                else
+                {
+                    outboundGroup = new List<object> { await BuildServerOutboundAsync(node) };
+                }
             }
             catch (Exception e)
             {
@@ -70,15 +79,25 @@ public static class SingboxConfigUtils
                 continue;
             }
 
-            CollectServerAddress(outbound, serverAddresses);
+            var tag = multi ? $"node-{outbounds.Count + endpoints.Count}" : GetOutboundTag(outboundGroup[0]);
+            var isFirst = true;
+            foreach (var outbound in outboundGroup)
+            {
+                if (outbound is SingboxOutbound { Detour: "shadowtls-tls" } ss)
+                    ss.Detour = $"{tag}-tls";
+                else if (outbound is SingboxOutbound { Type: "shadowtls" } st)
+                    st.Tag = $"{tag}-tls";
 
-            var tag = multi ? $"node-{outbounds.Count + endpoints.Count}" : GetOutboundTag(outbound);
-            SetOutboundTag(outbound, tag);
+                SetOutboundTag(outbound, isFirst ? tag : GetOutboundTag(outbound));
+                CollectServerAddress(outbound, serverAddresses);
 
-            if (outbound is SingboxWireGuardEndpoint)
-                endpoints.Add(outbound);
-            else
-                outbounds.Add(outbound);
+                if (outbound is SingboxWireGuardEndpoint)
+                    endpoints.Add(outbound);
+                else
+                    outbounds.Add(outbound);
+
+                isFirst = false;
+            }
 
             tagMap[tag] = s;
             nodeTags.Add(tag);
@@ -610,6 +629,7 @@ public static class SingboxConfigUtils
             Socks5Server socks => await BuildSocks5Async(socks),
             SSHServer ssh => await BuildSSHAsync(ssh),
             WireGuardServer wireguard => await BuildWireGuardEndpointAsync(wireguard),
+            HttpServer http => await BuildHttpAsync(http),
             _ => throw new MessageException(I18N.TF("kernel.serverType0NotSupported", server.Type))
         };
     }
@@ -637,6 +657,53 @@ public static class SingboxConfigUtils
             default:
                 throw new ArgumentOutOfRangeException(nameof(outbound));
         }
+    }
+
+    private static async Task<SingboxOutbound> BuildHttpAsync(HttpServer server)
+    {
+        var tls = server.TLSSecureType == "tls" ? BuildRequiredTls(server, server.Host.ValueOrDefault() ?? server.Hostname) : null;
+        return new SingboxOutbound
+        {
+            Type = "http",
+            Server = await server.AutoResolveHostnameAsync(),
+            ServerPort = server.Port,
+            Username = server.Username.ValueOrDefault(),
+            Password = server.Password.ValueOrDefault(),
+            Tls = tls
+        };
+    }
+
+    /// <summary>
+    ///     ShadowTLS 出站组（阶段 8）：shadowtls 握手出站 + 内层 ss 出站（detour 挂接）。
+    ///     主 tag 归内层 ss（selector/urltest 引用它）；握手出站 tag = 主 tag + "-tls"。
+    ///     v1 → mihomo 不支持、sing-box 支持（实测 S24），调度已进 sing-box
+    /// </summary>
+    private static async Task<(SingboxOutbound InnerSs, SingboxOutbound ShadowTls)> BuildShadowTlsAsync(ShadowTLSServer server)
+    {
+        var extra = server.ProtoExtra;
+        var version = extra.ShadowTlsVersion is >= 1 and <= 3 ? extra.ShadowTlsVersion.Value : 3;
+        if (string.IsNullOrEmpty(extra.ShadowTlsPassword))
+            throw new MessageException(I18N.T("mihomo.shadowTlsPasswordRequired"));
+
+        var tlsOutbound = new SingboxOutbound
+        {
+            Type = "shadowtls",
+            Server = await server.AutoResolveHostnameAsync(),
+            ServerPort = server.Port,
+            Version = version.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Password = extra.ShadowTlsPassword
+        };
+
+        var innerSs = new SingboxOutbound
+        {
+            Type = "shadowsocks",
+            Method = server.EncryptMethod,
+            Password = server.Password,
+            Detour = "shadowtls-tls",
+            Plugin = null
+        };
+
+        return (innerSs, tlsOutbound);
     }
 
     private static async Task<SingboxOutbound> BuildAnytlsAsync(AnytlsServer server)
