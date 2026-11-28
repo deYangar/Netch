@@ -96,6 +96,10 @@
                                         <TextBlock Text="{Binding Endpoint}" Style="{StaticResource TextBlock.Caption}"
                                                    Margin="8,0,0,0" VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
+                                        <!-- 内核徽标（阶段 10，Q8）：hover 显示；不支持的节点显示「—」 -->
+                                        <TextBlock Text="{Binding CoreName}" Style="{StaticResource TextBlock.Caption}"
+                                                   Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
 
                                     <!-- 行操作（hover 浮现，Min 高 32 命中目标） -->
