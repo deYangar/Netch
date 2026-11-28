@@ -36,6 +36,16 @@ public class Hysteria2Server : Server
     /// </summary>
     public string? ObfsPassword { get; set; }
 
+    /// <summary>
+    ///     端口跳跃范围（mihomo ports / sing-box server_ports；逗号分隔或 min-max 区间）
+    /// </summary>
+    public string? Ports { get; set; }
+
+    /// <summary>
+    ///     跳频间隔（秒或时长写法；&lt;5s 调度进 sing-box，实测 B.1 #3）
+    /// </summary>
+    public string? HopInterval { get; set; }
+
     public override string GetTlsSecurity()
     {
         return "tls";

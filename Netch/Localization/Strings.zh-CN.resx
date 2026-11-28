@@ -1019,7 +1019,13 @@
   <data name="home.server.title" xml:space="preserve">
     <value>服务器</value>
   </data>
-  <data name="kernel.invalidDnsServer0" xml:space="preserve">
+    <data name="kernel.customCertNotSupported" xml:space="preserve">
+    <value>内置内核不支持该节点的自定义 PEM 证书</value>
+  </data>
+  <data name="kernel.echNotPreservable" xml:space="preserve">
+    <value>内置 sing-box 内核无法保真该自定义 ECH 配置</value>
+  </data>
+<data name="kernel.invalidDnsServer0" xml:space="preserve">
     <value>无效的 DNS 服务器 "{0}"</value>
   </data>
   <data name="kernel.serverHostnameResolveFailed0" xml:space="preserve">
@@ -1231,7 +1237,10 @@
   <data name="mihomo.checkTimeout" xml:space="preserve">
     <value>mihomo 配置预检超时。</value>
   </data>
-  <data name="mihomo.grpcHostNotSupported" xml:space="preserve">
+    <data name="mihomo.echNotPreservable" xml:space="preserve">
+    <value>内置 mihomo 内核无法保真该自定义 ECH 配置</value>
+  </data>
+<data name="mihomo.grpcHostNotSupported" xml:space="preserve">
     <value>mihomo 不支持该节点的 gRPC 伪装域名，请调整服务端配置</value>
   </data>
   <data name="mihomo.hasExited" xml:space="preserve">
@@ -1240,7 +1249,10 @@
   <data name="mihomo.hopIntervalTooShort" xml:space="preserve">
     <value>跳频间隔至少 5 秒</value>
   </data>
-  <data name="mihomo.missingUuid0" xml:space="preserve">
+    <data name="mihomo.hysteriaIncrementalNotSupported" xml:space="preserve">
+    <value>mihomo 不支持这些 Hysteria2 增量选项；该节点将路由到 sing-box</value>
+  </data>
+<data name="mihomo.missingUuid0" xml:space="preserve">
     <value>{0} 节点缺少 UUID</value>
   </data>
   <data name="mihomo.nodeTypeNotSupported0" xml:space="preserve">
@@ -1285,13 +1297,19 @@
   <data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
     <value>内置内核不支持 V2Ray 多路复用。可在设置中为该节点绑定自定义 Xray 核心，或关闭 Mux</value>
   </data>
-  <data name="mihomo.wgInvalidAddress" xml:space="preserve">
+    <data name="mihomo.vlessEncryptionNotSupported" xml:space="preserve">
+    <value>内置内核不支持该 VLESS encryption 值；可在设置中为该节点绑定自定义 Xray 核心</value>
+  </data>
+<data name="mihomo.wgInvalidAddress" xml:space="preserve">
     <value>WireGuard 本地接口地址无效</value>
   </data>
   <data name="mihomo.wgMissingAddress" xml:space="preserve">
     <value>WireGuard 节点缺少本地接口地址</value>
   </data>
-  <data name="mihomo.xhttpOnlyVless" xml:space="preserve">
+    <data name="mihomo.wgReservedInvalid" xml:space="preserve">
+    <value>WireGuard reserved 需为 0-255 的三个值</value>
+  </data>
+<data name="mihomo.xhttpOnlyVless" xml:space="preserve">
     <value>mihomo 只承接 VLESS 的 xhttp；该节点将路由到 Xray</value>
   </data>
 <data name="modeEditor.addRule" xml:space="preserve">

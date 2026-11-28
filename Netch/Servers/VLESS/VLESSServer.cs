@@ -43,6 +43,11 @@ public class VLESSServer : VMessServer
     {
         return string.IsNullOrWhiteSpace(Flow) ? null : Flow;
     }
+
+    public override string? GetFingerprint()
+    {
+        return string.IsNullOrWhiteSpace(Fingerprint) || Fingerprint == "none" ? null : Fingerprint;
+    }
 }
 
 public class VLESSGlobal

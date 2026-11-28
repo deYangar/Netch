@@ -41,6 +41,12 @@ public class TUICServer : Server
     /// </summary>
     public string? Alpn { get; set; }
 
+    /// <summary>0-RTT 握手（sing-box zero_rtt_handshake / mihomo reduce-rtt）</summary>
+    public bool? ReduceRtt { get; set; }
+
+    /// <summary>禁用 SNI（sing-box tls.disable_sni / mihomo disable-sni）</summary>
+    public bool? DisableSni { get; set; }
+
     public override string GetTlsSecurity()
     {
         return "tls";

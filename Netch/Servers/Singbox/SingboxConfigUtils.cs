@@ -647,13 +647,37 @@ public static class SingboxConfigUtils
             Server = await server.AutoResolveHostnameAsync(),
             ServerPort = server.Port,
             Password = server.Password,
-            Tls = BuildRequiredTls(server.Host.ValueOrDefault() ?? server.Hostname)
+            Tls = BuildRequiredTls(server, server.Host.ValueOrDefault() ?? server.Hostname)
         };
     }
 
     private static async Task<SingboxOutbound> BuildHysteria2Async(Hysteria2Server server)
     {
         var obfsPassword = server.ObfsPassword.ValueOrDefault();
+        var extra = server.ProtoExtra;
+
+        // 增量字段（阶段 8）：sing-box 全量支持（实测 S02/S03/S04/S05）
+        var obfs = obfsPassword == null
+            ? null
+            : new SingboxHysteria2Obfs
+            {
+                Type = string.Equals(extra.Obfs, "gecko", StringComparison.OrdinalIgnoreCase) ? "gecko" : "salamander",
+                Password = obfsPassword
+            };
+        if (obfs is { } geckoObfs && geckoObfs.Type == "gecko")
+        {
+            geckoObfs.MinPacketSize = int.TryParse(extra.GeckoMinPacketSize, out var min) ? min : null;
+            geckoObfs.MaxPacketSize = int.TryParse(extra.GeckoMaxPacketSize, out var max) ? max : null;
+        }
+
+        var hopInterval = server.HopInterval.ValueOrDefault();
+        int? hopSeconds = null;
+        if (hopInterval != null)
+        {
+            if (!int.TryParse(hopInterval, out var seconds) || seconds < 5)
+                throw new MessageException(I18N.T("mihomo.hopIntervalTooShort"));
+            hopSeconds = seconds;
+        }
 
         return new SingboxOutbound
         {
@@ -663,17 +687,26 @@ public static class SingboxConfigUtils
             Password = server.Password,
             UpMbps = server.UpMbps > 0 ? server.UpMbps : null,
             DownMbps = server.DownMbps > 0 ? server.DownMbps : null,
-            Obfs = obfsPassword == null ? null : new SingboxHysteria2Obfs { Password = obfsPassword },
-            Tls = BuildRequiredTls(server.Host.ValueOrDefault() ?? server.Hostname)
+            ServerPorts = server.Ports.ValueOrDefault()?.Replace(':', '-'),
+            HopInterval = hopSeconds,
+            HopIntervalMax = int.TryParse(extra.HopIntervalMax, out var hopMax) ? hopMax : null,
+            BbrProfile = extra.BbrProfile.ValueOrDefault(),
+            Obfs = obfs,
+            Tls = BuildRequiredTls(server, server.Host.ValueOrDefault() ?? server.Hostname)
         };
     }
 
     private static async Task<SingboxOutbound> BuildTuicAsync(TUICServer server)
     {
-        var tls = BuildRequiredTls(server.Host.ValueOrDefault() ?? server.Hostname);
+        var tls = BuildRequiredTls(server, server.Host.ValueOrDefault() ?? server.Hostname);
         var alpn = server.Alpn.ValueOrDefault();
-        if (alpn != null)
-            tls.Alpn = new List<string> { alpn };
+        if (alpn != null && tls.Alpn == null)
+            tls.Alpn = alpn.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (tls.Alpn is not { Count: > 0 })
+            tls.Alpn = new List<string> { "h3" };
+
+        if (server.DisableSni == true)
+            tls.DisableSni = true;
 
         return new SingboxOutbound
         {
@@ -684,12 +717,24 @@ public static class SingboxConfigUtils
             Password = server.Password,
             CongestionControl = server.CongestionControl,
             UdpRelayMode = server.UdpRelayMode,
+            ZeroRttHandshake = server.ReduceRtt == true,
             Tls = tls
         };
     }
 
     private static async Task<SingboxOutbound> BuildShadowsocksAsync(ShadowsocksServer server)
     {
+        var pluginOption = server.PluginOption.ValueOrDefault();
+        // SS 插件 mode=quic 不带 tls 会 FATAL TLS required（实测 S18），生成时强制补 tls（§3.4 第 10 条）
+        if (server.Plugin == "v2ray-plugin" && pluginOption != null &&
+            pluginOption.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(o => o.Equals("mode=quic", StringComparison.OrdinalIgnoreCase)) &&
+            !pluginOption.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(o => o.Equals("tls", StringComparison.OrdinalIgnoreCase)))
+        {
+            pluginOption += ";tls";
+        }
+
         return new SingboxOutbound
         {
             Type = "shadowsocks",
@@ -698,7 +743,8 @@ public static class SingboxConfigUtils
             Method = server.EncryptMethod,
             Password = server.Password,
             Plugin = ConvertSsPlugin(server.Plugin),
-            PluginOpts = server.PluginOption.ValueOrDefault()
+            PluginOpts = pluginOption,
+            UdpOverTcp = server.ProtoExtra.Uot == true
         };
     }
 
@@ -710,7 +756,7 @@ public static class SingboxConfigUtils
             Server = await server.AutoResolveHostnameAsync(),
             ServerPort = server.Port,
             Password = server.Password,
-            Tls = BuildRequiredTls(server.Host.ValueOrDefault() ?? server.Hostname)
+            Tls = BuildRequiredTls(server, server.Host.ValueOrDefault() ?? server.Hostname)
         };
     }
 
@@ -808,6 +854,30 @@ public static class SingboxConfigUtils
             ServerName = serverName,
             Insecure = Global.Settings.V2RayConfig.AllowInsecure
         };
+    }
+
+    /// <summary>
+    ///     TLS 段（阶段 8 增量）：节点级 alpn / skip-cert-verify / 指纹（uTLS）统一接线。
+    ///     自定义 PEM 证书按上游语义不支持（sing-box 的 certificate 字段需要公钥+私钥对，节点只带公钥）
+    /// </summary>
+    private static SingboxTls BuildRequiredTls(Server server, string serverName)
+    {
+        var extra = server.ProtoExtra;
+        if (!string.IsNullOrEmpty(extra.Cert))
+            throw new MessageException(I18N.T("kernel.customCertNotSupported"));
+        if (!string.IsNullOrEmpty(extra.EchConfigList))
+            // sing-box 的 ech 字段需要 PEM 合法 configs；留痕字段生成时明确报错（实测 S08）
+            throw new MessageException(I18N.T("kernel.echNotPreservable"));
+
+        var tls = BuildRequiredTls(server.GetSni() ?? serverName);
+        tls.Insecure = server.GetAllowInsecure() ?? Global.Settings.V2RayConfig.AllowInsecure;
+        var alpn = server.GetAlpn();
+        if (alpn is { Count: > 0 })
+            tls.Alpn = alpn;
+        var fingerprint = server.GetFingerprint();
+        if (!string.IsNullOrEmpty(fingerprint) && fingerprint != "none")
+            tls.Utls = new SingboxUtls { Enabled = true, Fingerprint = fingerprint };
+        return tls;
     }
 
     private static SingboxTls? BuildOptionalTls(VMessServer server)

@@ -51,6 +51,11 @@ public abstract class Server : ICloneable
     [JsonPropertyOrder(int.MinValue)]
     public abstract string Type { get; }
 
+    /// <summary>
+    ///     协议通用扩展字段（阶段 8）：P0/P1 增量与新协议专属字段统一落位；存量数据零迁移
+    /// </summary>
+    public ProtocolExtra ProtoExtra { get; set; } = new();
+
     #region 规范化访问器（内核调度与三核配置生成只读访问器，不直接读协议类字段）
 
     /// <summary>传输层小写名；空/tcp/raw 归一为 tcp，splithttp 归一为 xhttp</summary>
@@ -65,16 +70,25 @@ public abstract class Server : ICloneable
         return null;
     }
 
-    /// <summary>TLS ALPN 列表；未配置返回 null</summary>
+    /// <summary>TLS ALPN 列表；未配置返回 null（TUIC 用自有 Alpn 属性，其余协议读 ProtoExtra.Alpn）</summary>
     public virtual List<string>? GetAlpn()
     {
-        return null;
+        if (string.IsNullOrWhiteSpace(ProtoExtra.Alpn))
+            return null;
+
+        return ProtoExtra.Alpn.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
 
     /// <summary>节点级跳过证书校验；null = 跟随全局 V2RayConfig.AllowInsecure</summary>
     public virtual bool? GetAllowInsecure()
     {
-        return null;
+        return ProtoExtra.AllowInsecure;
+    }
+
+    /// <summary>非 VLESS 协议的 uTLS 指纹（ProtoExtra.Fingerprint；VLESS 有同名自有属性并 override）</summary>
+    public virtual string? GetFingerprint()
+    {
+        return string.IsNullOrWhiteSpace(ProtoExtra.Fingerprint) ? null : ProtoExtra.Fingerprint;
     }
 
     /// <summary>V2Ray 流控（如 xtls-rprx-vision）；未配置返回 null</summary>
@@ -85,6 +99,12 @@ public abstract class Server : ICloneable
 
     /// <summary>传输层伪装域名（ws/h2/grpc 的 Host 头）；未配置返回 null</summary>
     public virtual string? GetRequestHost()
+    {
+        return null;
+    }
+
+    /// <summary>传输路径（ws path / grpc serviceName）；未配置返回 null</summary>
+    public virtual string? GetPath()
     {
         return null;
     }

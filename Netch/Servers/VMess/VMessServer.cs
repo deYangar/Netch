@@ -173,7 +173,8 @@ public class VMessGlobal
         "h2",
         "quic",
         "grpc",
-        "xhttp" // Xray 独占传输层，路由到 Xray 辅内核
+        "xhttp", // xhttp：VLESS 简化形态走 mihomo，其余路由 Xray
+        "httpupgrade" // 阶段 8：sing-box transport httpupgrade / mihomo ws-opts v2ray-http-upgrade
     };
 
     /// <summary>
@@ -189,7 +190,12 @@ public class VMessGlobal
         "dtls",
         "wireguard",
         "gun",
-        "multi"
+        "multi",
+        // xhttp 的四个 mode（阶段 8）：复用 FakeType 存储 xhttp mode（上游同款）
+        "auto",
+        "packet-up",
+        "stream-up",
+        "stream-one"
     };
 
     /// <summary>
