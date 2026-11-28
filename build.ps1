@@ -203,6 +203,18 @@ foreach ( $f in $binKeepFiles ) {
 	if ( Test-Path $src ) { Move-Item $src (Join-Path "$OutputPath\bin" $f) -Force }  # -Force：Other/release 的 *.exe 通配可能已拷同名件（如 xray.exe），用户区原件权威
 }
 # 只认文件：robocopy /MOVE 与 Move-Item 挪净内容后会留空壳目录（bin），空目录不是数据丢失
+# 内置规则集快照（.srs/.mrs）随 publish 重建且可能与 stash 副本同版本：robocopy 默认
+# 「目标不比源旧才跳过」的语义会让 stash 残留旧副本（阶段 10 出包实测）——目标存在且不比
+# stash 旧时 stash 副本无价值，清理后放回校验才能过
+$stashLeftover = Get-ChildItem $stash -Recurse -File -ErrorAction SilentlyContinue
+foreach ( $l in $stashLeftover ) {
+	$rel = $l.FullName.Substring($stashAbs.Length + 1)
+	$target = Join-Path $OutputPath $rel
+	if ( (Test-Path $target) -and ( (Get-Item $target).LastWriteTime -ge $l.LastWriteTime ) ) {
+		Remove-Item $l.FullName -Force
+		Write-Host "Stash copy obsolete (target newer): $rel"
+	}
+}
 $leftover = Get-ChildItem $stash -Recurse -File -ErrorAction SilentlyContinue
 if ( $leftover ) {
 	Pop-Location
