@@ -1,13 +1,17 @@
 # Netch — Windows 代理客户端（WPF 重制版）
 
 fork 自 [netchx/Netch](https://github.com/netchx/netch)，在其内核层基础上整体重制：
-UI 重写为 WPF（Fluent 风格、三态主题、中英双语），代理内核换为 sing-box 主力 + Xray 自动兜底，
+UI 重写为 WPF（Fluent 风格、三态主题、中英双语），代理内核为 **mihomo 默认 + sing-box / Xray 自动调度**
+（跟随上游 netchx/Netch v2 的三核决策，TUN 恒走 sing-box；Xray 只承接 XHTTP），
 并重做了订阅管理、分流规则编辑、备份恢复与程序内更新。
 
 ## 功能特性
 
 - **界面**：WPF + [WPF-UI](https://github.com/lepoco/wpfui) Fluent 风格；浅色 / 深色 / 跟随系统三态主题；中文 / 英文双语即时切换
-- **双内核**：sing-box 主力 + Xray 自动兜底；Release 包把内核直接嵌进 exe，首次启动自动释放，用户自行升级过的内核不会被覆盖
+- **三内核**：mihomo 默认 + sing-box / Xray 按节点协议自动调度；Release 包三核齐备随 zip 分发，用户自行升级过的内核不会被覆盖
+- **协议**：19 种协议可导入/编辑/生成分享链接（SS/SSR/VMess/VLESS/Trojan/Hysteria2/TUIC/AnyTLS/SOCKS5/SSH/WireGuard/AmneziaWG/ShadowTLS/HTTP/Naive/MASQUE/TrustTunnel/Mieru/ShadowQUIC）+ External CLI（自带可执行文件的第三方内核节点）
+- **自定义内核**：按协议绑定你自己的 mihomo / sing-box / xray 二进制（配置由本程序生成），或任意能开本地 SOCKS5 的第三方 CLI
+- **测速**：三核统一口径（主程序经观测入站实测），同入口 IP 分组限流、单节点 3 次取中位数、坏节点二分隔离
 - **模式**：进程代理（Netfilter 驱动）/ TUN 网卡代理（WinTUN）——没有全局模式开关，选哪个模式文件、启动就进哪种模式
 - **订阅**：链接订阅一键拉取、分组管理、单条 / 全量更新、节点测速
 - **分流规则**：规则集（远程 .srs / 本地文件）+ 模式编辑器（域名 / IP / 端口 / 协议 / 进程多维度，手写规则与规则集可混编）；模式文件支持 `//` 注释与尾随逗号

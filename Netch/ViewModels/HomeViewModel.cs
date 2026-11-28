@@ -665,6 +665,9 @@ public partial class ServerRowViewModel(Server model) : ObservableObject
     /// <summary>地址显示（地址:端口）</summary>
     public string Endpoint => $"{Model.Hostname}:{Model.Port}";
 
+    /// <summary>节点内核归属（阶段 10 内核列；hover 显示，Q8 默认隐藏精神）</summary>
+    public string CoreName => Servers.CoreSelector.GetDisplayName(Model);
+
     [ObservableProperty]
     private int _delay = -1;
 
