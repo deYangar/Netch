@@ -1256,6 +1256,9 @@
 <data name="mihomo.hysteriaIncrementalNotSupported" xml:space="preserve">
     <value>mihomo does not support these Hysteria2 incremental options; this node is routed to sing-box</value>
   </data>
+  <data name="mihomo.mieruTransportInvalid" xml:space="preserve">
+    <value>Mieru transport must be TCP or UDP</value>
+  </data>
 <data name="mihomo.missingUuid0" xml:space="preserve">
     <value>The {0} node is missing a UUID.</value>
   </data>
@@ -1268,7 +1271,10 @@
 <data name="mihomo.realityNotPreservable" xml:space="preserve">
     <value>mihomo cannot preserve this REALITY configuration.</value>
   </data>
-  <data name="mihomo.seeLog0" xml:space="preserve">
+    <data name="mihomo.requiredFieldsCheck" xml:space="preserve">
+    <value>Check the required protocol fields</value>
+  </data>
+<data name="mihomo.seeLog0" xml:space="preserve">
     <value>See {0} for details.</value>
   </data>
       <data name="mihomo.shadowTlsPasswordRequired" xml:space="preserve">
@@ -1304,7 +1310,10 @@
   <data name="mihomo.transportNotSupported0" xml:space="preserve">
     <value>mihomo does not support the {0} transport for this node. Update the server transport.</value>
   </data>
-  <data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
+    <data name="mihomo.ttMaxConflicts" xml:space="preserve">
+    <value>Max connections and max streams cannot both be set</value>
+  </data>
+<data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
     <value>Legacy V2Ray Mux is not supported by the built-in kernels. Bind a custom Xray core to this node (Settings), or turn Mux off</value>
   </data>
     <data name="mihomo.vlessEncryptionNotSupported" xml:space="preserve">
