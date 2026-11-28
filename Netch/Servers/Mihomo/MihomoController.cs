@@ -19,7 +19,7 @@ namespace Netch.Servers.Mihomo;
 ///     Guard 托管启动（StartedKeywords 为实测 E3 的 listener 就绪行）→ SOCKS5 握手确认。
 ///     -d 独立 data\mihomo\（内核写 cache.db；阶段 6 rule-provider 文件也放这里，不与 sing-box 混）
 /// </summary>
-public sealed class MihomoController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider
+public sealed class MihomoController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider, IDelayProbeProvider
 {
     /// <summary>内置传 null；阶段 9 自定义内核（MihomoConfig 模式）传用户自己的 mihomo 路径</summary>
     public MihomoController(string? executablePath = null) : base(executablePath ?? "mihomo.exe", encoding: Encoding.UTF8)
@@ -59,6 +59,12 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
 
     /// <summary>dns.listen 监听端口（仅绑 127.0.0.1；FilterDNS 关闭时 null）</summary>
     public ushort? DnsListenPort { get; private set; }
+
+    /// <summary>观测入站端口（阶段 7：运行态成员测活统一经此实测，127.0.0.1 only）</summary>
+    public ushort? ProbePort { get; private set; }
+
+    /// <summary>观测入站密码（每次启动随机生成，不落盘）</summary>
+    public string ProbeSecret { get; private set; } = "";
 
     public async Task<Socks5Server> StartAsync(Server s)
     {
@@ -113,6 +119,9 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
             OutboundTagMap = new Dictionary<string, Server> { ["upstream"] = s };
         }
 
+        AddProbeInbound(config);
+        SortProbeRulesFirst(config);
+
         if (dnsEnabled)
             StageMrsRuleSets();
 
@@ -157,6 +166,46 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
     protected override void OnStartFailed()
     {
     }
+
+    /// <summary>
+    ///     观测入站（阶段 7 统一测速口径，实测 #26 形态）：probe socks listener + users（每节点一个用户名）
+    ///     + IN-USER 规则（SortProbeRulesFirst 前置）——运行中任意成员随时可经主程序实测
+    /// </summary>
+    private void AddProbeInbound(Dictionary<string, object?> config)
+    {
+        ProbePort = PortHelper.GetAvailablePort(PortType.TCP);
+        ProbeSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+
+        var listeners = ((IEnumerable<object?>)config["listeners"]!).ToList();
+        listeners.Add(new
+        {
+            name = "probe",
+            type = "socks",
+            listen = "127.0.0.1",
+            port = ProbePort.Value,
+            udp = false,
+            users = OutboundTagMap.Keys.Select(tag => new { username = tag, password = ProbeSecret }).ToArray()
+        });
+        config["listeners"] = listeners.ToArray();
+
+        var rules = ((IEnumerable<object?>)config["rules"]!).ToList();
+        rules.AddRange(OutboundTagMap.Keys.Select(tag => $"IN-USER,{tag},{tag}"));
+        config["rules"] = rules;
+    }
+
+    /// <summary>IN-USER 规则置最前（观测流量先于用户规则/嗅探直达出站）</summary>
+    private static void SortProbeRulesFirst(Dictionary<string, object?> config)
+    {
+        var rules = ((IEnumerable<object?>)config["rules"]!).ToList();
+        var probeRules = rules.Where(r => r is string s && s.StartsWith("IN-USER,", StringComparison.Ordinal)).ToList();
+        if (probeRules.Count == 0)
+            return;
+
+        foreach (var r in probeRules)
+            rules.Remove(r);
+        config["rules"] = probeRules.Concat(rules).ToList();
+    }
+
 
     /// <summary>
     ///     随包规则集快照进 -d 目录（mihomo 相对路径以 data\mihomo 为根，P4 的 file rule-provider 形态）。

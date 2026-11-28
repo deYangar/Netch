@@ -254,6 +254,14 @@ public class SingboxRouteRule
 
     [JsonPropertyName("rule_set")]
     public List<string>? RuleSet { get; set; }
+
+    /// <summary>观测入站的用户名匹配（阶段 7 运行态测活：auth_user → 出站 tag 直达）</summary>
+    [JsonPropertyName("auth_user")]
+    public List<string>? AuthUser { get; set; }
+
+    /// <summary>入站 tag 匹配（观测入站规则限定 probe-in）</summary>
+    [JsonPropertyName("inbound")]
+    public List<string>? Inbound { get; set; }
 }
 
 public class SingboxOutbound

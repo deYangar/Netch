@@ -22,3 +22,16 @@ public interface IDnsTakeoverProvider
     /// <summary>仅 DnsTakeover == ViaListener 时有效：dns.listen 的监听端口</summary>
     ushort? DnsListenPort { get; }
 }
+
+/// <summary>
+///     运行态主实例的观测入站（阶段 7 统一测速口径）：只绑 127.0.0.1 的 socks 入站，
+///     每节点一个用户名（密码每次启动随机、不落盘），按用户名直达对应出站
+/// </summary>
+public interface IDelayProbeProvider
+{
+    /// <summary>观测入站端口（127.0.0.1；未开启为 null——单节点 Xray 实例无观测面）</summary>
+    ushort? ProbePort { get; }
+
+    /// <summary>观测入站密码（每次启动随机生成，不落盘）</summary>
+    string ProbeSecret { get; }
+}

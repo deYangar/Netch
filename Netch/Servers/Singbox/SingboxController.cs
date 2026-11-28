@@ -9,7 +9,7 @@ using Netch.Utils;
 
 namespace Netch.Servers;
 
-public class SingboxController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider
+public class SingboxController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider, IDelayProbeProvider
 {
     /// <summary>内置传 null；阶段 9 自定义内核（SingboxConfig 模式）传用户自己的 sing-box 路径</summary>
     public SingboxController(string? executablePath = null) : base(executablePath ?? "sing-box.exe")
@@ -62,6 +62,12 @@ public class SingboxController : Guard, IServerController, IClashApiProvider, IM
 
     public ushort? DnsListenPort => null;
 
+    /// <summary>观测入站端口（阶段 7：运行态成员测活与单节点测试统一经此实测，127.0.0.1 only）</summary>
+    public ushort? ProbePort { get; private set; }
+
+    /// <summary>观测入站密码（每次启动随机生成，不落盘）</summary>
+    public string ProbeSecret { get; private set; } = "";
+
     public virtual async Task<Socks5Server> StartAsync(Server s)
     {
         Dictionary<string, Server> tagMap;
@@ -77,10 +83,43 @@ public class SingboxController : Guard, IServerController, IClashApiProvider, IM
             tagMap = map;
 
             OutboundTagMap = tagMap;
+            AddProbeInbound(config, tagMap.Keys.ToList());
             await JsonSerializer.SerializeAsync(fileStream, config, Global.NewCustomJsonSerializerOptions());
         }
 
         await StartGuardAsync("run -c ..\\data\\last.json");
         return new Socks5Server(IPAddress.Loopback.ToString(), this.Socks5LocalPort(), s.Hostname);
+    }
+
+    /// <summary>
+    ///     观测入站（阶段 7 统一测速口径）：socks 入站 + 每节点一个用户名（密码随机不落盘），
+    ///     auth_user 规则插在规则链最前（sniff 之前，匹配即直达对应出站）——
+    ///     运行中任意成员随时可经主程序实测，与临时测速实例同一计时口径
+    /// </summary>
+    private void AddProbeInbound(SingboxConfig config, List<string> tags)
+    {
+        ProbePort = PortHelper.GetAvailablePort(PortType.TCP);
+        ProbeSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+
+        config.Inbounds.Add(new
+        {
+            type = "socks",
+            tag = "probe-in",
+            listen = "127.0.0.1",
+            listen_port = ProbePort.Value,
+            users = tags.Select(tag => new { username = tag, password = ProbeSecret }).ToArray()
+        });
+
+        // 观测规则置最前（在 sniff 与用户规则之前；探测流量无需嗅探）
+        var index = 0;
+        foreach (var tag in tags)
+        {
+            config.Route.Rules.Insert(index++, new SingboxRouteRule
+            {
+                Inbound = new List<string> { "probe-in" },
+                AuthUser = new List<string> { tag },
+                Outbound = tag
+            });
+        }
     }
 }

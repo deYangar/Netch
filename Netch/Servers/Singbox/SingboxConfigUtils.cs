@@ -586,6 +586,15 @@ public static class SingboxConfigUtils
         return singboxRule;
     }
 
+    /// <summary>
+    ///     批量测速观测实例的单节点出站（阶段 7）：SSR 不可表达照常抛（该节点由 mihomo 桶测）；
+    ///     返回强类型出站（SingboxOutbound/SingboxWireGuardEndpoint），tag 由调用方改写
+    /// </summary>
+    public static async Task<object> BuildOutboundForProbeAsync(Server server)
+    {
+        return await BuildServerOutboundAsync(server);
+    }
+
     private static async Task<object> BuildServerOutboundAsync(Server server)
     {
         return server switch
