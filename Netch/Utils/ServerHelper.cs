@@ -1,10 +1,23 @@
 using System.Reflection;
 using Netch.Interfaces;
+using Netch.Models;
 
 namespace Netch.Utils;
 
 public static class ServerHelper
 {
+    /// <summary>
+    ///     同组成员收集（阶段 4 抽公共）：primary 属于订阅分组时取该组全部节点，
+    ///     否则单节点。sing-box（selector/urltest）与 mihomo（proxy-groups）共用
+    /// </summary>
+    public static List<Server> CollectGroupServers(Server primary)
+    {
+        if (!primary.IsInGroup())
+            return new List<Server> { primary };
+
+        return Global.Settings.Server.Where(server => server.Group == primary.Group).ToList();
+    }
+
     static ServerHelper()
     {
         var serversUtilsTypes = Assembly.GetExecutingAssembly()

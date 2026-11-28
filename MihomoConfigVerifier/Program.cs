@@ -248,6 +248,37 @@ CheckRejected("wireguard missing address", new WireGuardServer { LocalAddresses 
 CheckRejected("wireguard invalid address", new WireGuardServer { LocalAddresses = "not-an-ip" });
 CheckRejected("xhttp on vmess (vless only)", new VMessServer { TransferProtocol = "xhttp", UserID = "00000000-0000-0000-0000-000000000000" });
 
+// ── 分组多节点（阶段 4）：select + url-test lazy（实测 E8 形态；P2 探针参数）──
+try
+{
+    var members = new List<Server>();
+    for (var i = 0; i < 24; i++)
+    {
+        members.Add(new ShadowsocksServer
+        {
+            Hostname = "localhost", Port = (ushort)(9000 + i),
+            Group = "g", EncryptMethod = "aes-256-gcm", Password = "pw",
+            Plugin = "obfs-local", PluginOption = "obfs=http;obfs-host=cdn.example.com"
+        });
+    }
+
+    var primary = members[0];
+    var resolved = members.ToDictionary(m => m, _ => "203.0.113.10");
+    var (multiConfig, tagMap) = MihomoConfig.BuildMulti(members, primary, "127.0.0.1", 39103, 39104, resolved);
+    Check("buildmulti tagmap covers members", tagMap.Count == members.Count, $"tagMap={tagMap.Count}");
+    var multiJson = Path.Combine(outDir, "group-multi.json");
+    await File.WriteAllTextAsync(multiJson, JsonSerializer.Serialize(multiConfig, new JsonSerializerOptions
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    }));
+    await CheckMihomo("mihomo -t group-multi", multiJson);
+}
+catch (MessageException e)
+{
+    Check("mihomo -t group-multi", false, e.Message);
+}
+
 // ── 批量测速形态（阶段 7 前置）：socks 入站 + users + IN-USER（实测 #26 形态）──
 try
 {

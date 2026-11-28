@@ -68,7 +68,7 @@ public class SingboxController : Guard, IServerController, IClashApiProvider, IM
         await using (var fileStream = new FileStream(Constants.TempConfig, FileMode.Create, FileAccess.Write, FileShare.Read))
         {
             SingboxConfig config;
-            var groupServers = CollectGroupServers(s);
+            var groupServers = ServerHelper.CollectGroupServers(s);
 
             // Clash API 一律开启（EV-1）：单节点实例同样可观测连接表；
             // 只绑 127.0.0.1 空闲端口，无攻击面，每实例仅多占一个回环端口
@@ -82,13 +82,5 @@ public class SingboxController : Guard, IServerController, IClashApiProvider, IM
 
         await StartGuardAsync("run -c ..\\data\\last.json");
         return new Socks5Server(IPAddress.Loopback.ToString(), this.Socks5LocalPort(), s.Hostname);
-    }
-
-    private static List<Server> CollectGroupServers(Server primary)
-    {
-        if (!primary.IsInGroup())
-            return new List<Server> { primary };
-
-        return Global.Settings.Server.Where(server => server.Group == primary.Group).ToList();
     }
 }

@@ -58,11 +58,36 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
         var address = this.LocalAddress();
         var port = this.Socks5LocalPort();
 
-        // 节点地址预解析（订阅级 Hosts/DoH 在 ServerDnsResolver 生效；阶段 4 起分组解析在调度侧统一做）
-        var upstream = await s.AutoResolveHostnameAsync();
-
+        // 节点地址预解析（订阅级 Hosts/DoH 在 ServerDnsResolver 生效）；分组时逐成员解析（阶段 4）
         ClashApiPort = PortHelper.GetAvailablePort(PortType.TCP);
-        var config = MihomoConfig.Build(s, upstream, address, port, ClashApiPort.Value);
+
+        Dictionary<string, object?> config;
+        var upstream = await s.AutoResolveHostnameAsync();
+        if (s.IsInGroup())
+        {
+            var members = ServerHelper.CollectGroupServers(s);
+            var resolved = new Dictionary<Server, string>();
+            foreach (var member in members.DistinctBy(m => m.Hostname))
+            {
+                try
+                {
+                    resolved[member] = await member.AutoResolveHostnameAsync();
+                }
+                catch (MessageException e)
+                {
+                    // 成员解析失败等同生成失败：跳过（BuildMulti 同语义记日志）
+                    Log.Warning(e, "Resolve group member {Remark} failed, skipped", member.Remark);
+                }
+            }
+
+            (config, var map) = MihomoConfig.BuildMulti(members, s, address, port, ClashApiPort.Value, resolved);
+            OutboundTagMap = map;
+        }
+        else
+        {
+            config = MihomoConfig.Build(s, upstream, address, port, ClashApiPort.Value);
+            OutboundTagMap = new Dictionary<string, Server> { ["upstream"] = s };
+        }
 
         var dataDirectory = Path.Combine(Global.NetchDir, "data", "mihomo");
         var configPath = Path.Combine(Global.NetchDir, "data", "mihomo.json");

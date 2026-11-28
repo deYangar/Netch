@@ -32,6 +32,83 @@ public static class MihomoConfig
         };
     }
 
+    /// <summary>
+    ///     分组多节点配置（阶段 4）：proxy 承载 sing-box 的 selector、auto 承载 urltest（实测 E8：
+    ///     331 节点 -t 212ms；P2 探针：lazy 启动零探测，此后 ~2/s 顺序补测，interval 到期不重测）。
+    ///     生成失败的节点跳过并记日志（与 SingboxConfigUtils 同语义）；primary 失败抛错不静默。
+    ///     select 组默认选第一项，proxies 数组把「该选中的那项」放第一个（Kernel.GroupAutoSelect 开→auto）
+    /// </summary>
+    public static (Dictionary<string, object?> Config, IReadOnlyDictionary<string, Server> TagMap) BuildMulti(
+        IReadOnlyList<Server> servers, Server primary, string listen, ushort port, ushort clashApiPort,
+        IReadOnlyDictionary<Server, string> resolved)
+    {
+        var tagMap = new Dictionary<string, Server>();
+        var proxies = new List<Dictionary<string, object?>>();
+        var groupMembers = new List<string>();
+
+        foreach (var server in servers)
+        {
+            var tag = $"node-{tagMap.Count}";
+            try
+            {
+                // 预解析结果按节点对象索引（同机多端口成员 Hostname 相同，Hostname 键会互相覆盖）
+                var upstream = resolved.TryGetValue(server, out var ip) ? ip : server.Hostname;
+                var proxy = BuildProxy(server, upstream, tag);
+                proxies.Add(proxy);
+                tagMap[tag] = server;
+                groupMembers.Add(tag);
+            }
+            catch (MessageException e) when (server != primary)
+            {
+                // 组内个别节点表达不了：跳过（UI 列表照常显示，它们在别的内核才能用）
+                Log.Warning("Skip group member {Remark} for mihomo instance: {Message}", server.Remark, e.Message);
+            }
+        }
+
+        if (!tagMap.ContainsValue(primary))
+            throw new MessageException(I18N.TF("controller.serverType0NotSupported", primary.Type));
+
+        // mihomo select 组默认选第一项：把「该选中的那项」排到最前
+        var primaryTag = tagMap.First(kv => ReferenceEquals(kv.Value, primary)).Key;
+        var selectMembers = new List<string> { primaryTag };
+        selectMembers.AddRange(groupMembers.Where(tag => tag != primaryTag));
+
+        var autoGroup = new Dictionary<string, object?>
+        {
+            ["name"] = "auto",
+            ["type"] = "url-test",
+            ["proxies"] = groupMembers.ToArray(),
+            ["url"] = ClashApiClient.EffectiveDelayTestUrl(),
+            ["interval"] = 300,
+            ["tolerance"] = 50,
+            ["lazy"] = true
+        };
+        var selectGroup = new Dictionary<string, object?>
+        {
+            ["name"] = "proxy",
+            ["type"] = "select",
+            ["proxies"] = Global.Settings.Kernel.GroupAutoSelect
+                ? selectMembers.Prepend("auto").ToArray()
+                : selectMembers.ToArray()
+        };
+
+        var config = new Dictionary<string, object?>
+        {
+            ["log-level"] = "info",
+            ["mode"] = "rule",
+            ["ipv6"] = true,
+            ["external-controller"] = $"127.0.0.1:{clashApiPort}",
+            ["listeners"] = new[] { new { name = "netch", type = "mixed", listen, port = port.ToString(), udp = true } },
+            ["proxies"] = proxies.ToArray(),
+            ["proxy-groups"] = groupMembers.Count > 1
+                ? new object[] { autoGroup, selectGroup }
+                : new object[] { selectGroup },
+            ["rules"] = new[] { "MATCH,proxy" }
+        };
+
+        return (config, tagMap);
+    }
+
     /// <summary>批量测速用（阶段 7）：socks 入站 + users + IN-USER 规则（实测 #26 通过）</summary>
     public static Dictionary<string, object?> BuildBatchProbeConfig(
         IReadOnlyList<(string Tag, Dictionary<string, object?> Proxy)> entries,
