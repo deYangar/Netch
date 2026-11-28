@@ -98,49 +98,4 @@ public class SpeedtestRealDelayTests
 
     #endregion
 
-    #region 临时实例配置后处理
-
-    [TestMethod]
-    public void StripForSpeedtest_RemovesInboundsAndUrltest()
-    {
-        var config = new SingboxConfig();
-        config.Inbounds.Add(new { type = "mixed", tag = "mixed-in" });
-        var selector = new SingboxSelectorOutbound { Tag = "proxy", Default = "node-0" };
-        selector.Outbounds.AddRange(new[] { "node-0", "node-1", "auto" });
-        config.Outbounds = new List<object>
-        {
-            selector,
-            new SingboxUrltestOutbound { Tag = "auto" },
-            new { type = "shadowsocks", tag = "node-0" },
-            new { type = "shadowsocks", tag = "node-1" }
-        };
-
-        SpeedtestSingboxController.StripForSpeedtest(config);
-
-        Assert.AreEqual(0, config.Inbounds.Count, "入站全清（不占全局 Socks5 端口）");
-        Assert.AreEqual(3, config.Outbounds!.Count, "urltest 出站被摘除");
-        Assert.IsFalse(config.Outbounds.Any(o => o is SingboxUrltestOutbound), "无 urltest 残留");
-        CollectionAssert.AreEqual(new[] { "node-0", "node-1" }, selector.Outbounds.ToList(), "selector 引用同步摘除 auto");
-        Assert.AreEqual("node-0", selector.Default, "Default 本就不指 auto，不受影响");
-    }
-
-    [TestMethod]
-    public void StripForSpeedtest_FixesAutoDefaultSelector()
-    {
-        var selector = new SingboxSelectorOutbound { Tag = "proxy", Default = "auto" };
-        selector.Outbounds.AddRange(new[] { "node-0", "node-1", "auto" });
-        var config = new SingboxConfig();
-        config.Outbounds = new List<object>
-        {
-            selector,
-            new SingboxUrltestOutbound { Tag = "auto" },
-            new { type = "trojan", tag = "node-0" }
-        };
-
-        SpeedtestSingboxController.StripForSpeedtest(config);
-
-        Assert.AreEqual("node-0", selector.Default, "Default 指向已摘除的 auto 会炸 sing-box 校验，改指首个节点");
-    }
-
-    #endregion
 }

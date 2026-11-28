@@ -48,18 +48,21 @@ public static class DelayTestHelper
     {
         return RunTestLoopAsync(waitFinish, async () =>
         {
-            // 多节点 sing-box 实例在跑：经各出站真实访问测试地址（Clash API），
-            // 比裸 TCPing/ICMPing 更能反映节点可用性；不在实例内的节点回落旧测法
-            if (MainController.ServerController is IMultiNodeController { MultiNode: true } controller and IClashApiProvider { ClashApiPort: not null } provider)
+            // 多节点实例在跑：成员经观测入站实测（与批量测速同一计时口径，拍板 ⑥），
+            // 不在实例内的节点回落 TCPing（10s 一轮起临时实例太重）
+            if (MainController.ServerController is IMultiNodeController { MultiNode: true } controller &&
+                MainController.ServerController is IDelayProbeProvider { ProbePort: not null } probe)
             {
                 var taggedServers = controller.OutboundTagMap.Values.ToHashSet();
+                var targetUri = new Uri(ClashApiClient.EffectiveDelayTestUrl());
 
                 var tasks = controller.OutboundTagMap.Select(async kv =>
                     {
                         using (await PoolLock.EnterAsync())
                         {
-                            var delay = await ClashApiClient.GetProxyDelayAsync(provider.ClashApiPort!.Value, kv.Key);
-                            kv.Value.SetDelay(delay ?? -4);
+                            var delay = await SpeedtestController.ProbeOverSocks5Async("127.0.0.1", probe.ProbePort!.Value,
+                                kv.Key, probe.ProbeSecret, targetUri, 5000, false, CancellationToken.None);
+                            kv.Value.SetDelay(delay < 0 ? -4 : delay);
                         }
                     })
                     .Concat(Global.Settings.Server
@@ -110,16 +113,18 @@ public static class DelayTestHelper
 
             try
             {
-                if (MainController.ServerController is IMultiNodeController { MultiNode: true } controller and IClashApiProvider { ClashApiPort: not null } provider)
+                if (MainController.ServerController is IMultiNodeController { MultiNode: true } controller &&
+                    MainController.ServerController is IDelayProbeProvider { ProbePort: not null } probe)
                 {
                     var taggedServers = controller.OutboundTagMap.Values.ToHashSet();
 
-                    // 成员同样按入口 IP 分组限流（拥塞与临时实例同源——同入口机持续并发把 RTT 抬高一倍+）
+                    // 成员同样按入口 IP 分组限流（拥塞与临时实例同源——同入口机持续并发把 RTT 抬高一倍+）；
+                    // 计时经观测入站（与批量测速同一口径，拍板 ⑥），Clash API delay 不再参与
                     var resolved = await SpeedtestController.ResolveEndpointsAsync(controller.OutboundTagMap.Values);
                     foreach (var s in controller.OutboundTagMap.Values.Where(s => !resolved.ContainsKey(s)))
                         s.SetDelay(-2);
 
-                    var port = provider.ClashApiPort!.Value;
+                    var targetUri = new Uri(ClashApiClient.EffectiveDelayTestUrl());
                     var groups = controller.OutboundTagMap
                         .Where(kv => resolved.ContainsKey(kv.Value))
                         .GroupBy(kv => resolved[kv.Value].ToString())
@@ -133,8 +138,9 @@ public static class DelayTestHelper
                         return Task.WhenAll(g.List.Select(async kv =>
                         {
                             using var _group = await groupLock.EnterAsync();
-                            var delay = await ClashApiClient.GetProxyDelayAsync(port, kv.Key);
-                            kv.Value.SetDelay(delay ?? -4);
+                            var delay = await SpeedtestController.ProbeOverSocks5Async("127.0.0.1", probe.ProbePort!.Value,
+                                kv.Key, probe.ProbeSecret, targetUri, 5000, false, CancellationToken.None);
+                            kv.Value.SetDelay(delay < 0 ? -4 : delay);
                         }));
                     }));
 

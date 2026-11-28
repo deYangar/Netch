@@ -35,6 +35,15 @@ public static class V2rayConfigUtils
         return v2rayConfig;
     }
 
+    /// <summary>
+    ///     批量测速观测实例的单节点出站（阶段 7）：调用方已把节点 Hostname 置为解析后的 IP
+    ///     （AutoResolveHostnameAsync 对 IP 字面量直接返回），SNI/Host 伪装语义保留原域名
+    /// </summary>
+    public static async Task<Outbound> BuildOutboundForProbeAsync(Server node)
+    {
+        return await outbound(node);
+    }
+
     private static async Task<Outbound> outbound(Server server)
     {
         var outbound = new Outbound

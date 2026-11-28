@@ -355,19 +355,48 @@ public static class MainController
     }
 
     /// <summary>
-    ///     单测一个节点的延迟：多节点实例成员经 Clash API 实测（全链路语义），
+    ///     主实例成员的观测入口（阶段 7 统一测速口径）：多节点实例在跑且节点是成员时返回
+    ///     观测入站三元组——主程序经它实测，与「测速全部」同一计时口径（拍板 ⑥）
+    /// </summary>
+    public static (ushort Port, string Username, string Password)? GetMemberProbe(Server server)
+    {
+        if (ServerController is not (IMultiNodeController { MultiNode: true } controller and IDelayProbeProvider { ProbePort: not null } probe))
+            return null;
+
+        if (!controller.OutboundTagMap.Values.Contains(server))
+            return null;
+
+        var tag = controller.OutboundTagMap.First(kv => ReferenceEquals(kv.Value, server)).Key;
+        return (probe.ProbePort.Value, tag, probe.ProbeSecret);
+    }
+
+    /// <summary>
+    ///     单测一个节点的延迟：多节点实例成员经观测入站实测（与批量测速同口径，拍板 ⑥），
     ///     非成员（等待态/运行态他组）经临时测速实例实测（2026-11-19 咩咩拍板）——
     ///     握手测速对同入口多落地架构只能测到入口；实例起失败如实标 -5，不回落握手测速遮掩
     /// </summary>
     public static async Task TestNodeDelayAsync(Server server)
     {
-        if (ServerController is IClashApiProvider { ClashApiPort: not null } provider &&
-            ServerController is IMultiNodeController { MultiNode: true } controller &&
-            controller.OutboundTagMap.Values.Contains(server))
+        if (GetMemberProbe(server) is { } probe)
         {
-            var tag = controller.OutboundTagMap.First(kv => ReferenceEquals(kv.Value, server)).Key;
-            var delay = await ClashApiClient.GetProxyDelayAsync(provider.ClashApiPort!.Value, tag);
-            server.SetDelay(delay ?? -4);
+            // 单节点 3 次取中位数（2026-11-19 拍板保留）
+            var samples = new List<int>();
+            for (var i = 0; i < 3; i++)
+            {
+                var delay = await SpeedtestController.ProbeOverSocks5Async("127.0.0.1", probe.Port, probe.Username,
+                    probe.Password, new Uri(ClashApiClient.EffectiveDelayTestUrl()), 5000, false, CancellationToken.None);
+                if (delay > 0)
+                    samples.Add(delay);
+            }
+
+            if (samples.Count == 0)
+            {
+                server.SetDelay(-4);
+                return;
+            }
+
+            samples.Sort();
+            server.SetDelay(samples[samples.Count / 2]);
         }
         else
         {
