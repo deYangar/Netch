@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 # 中断残档（$stash 存在）绝不删除：先恢复回 release 再走正常流程。
 # logging/ 运行日志整保（2026-11-11 咩咩点名补齐：与 Updater.KeepDirectories 三样对齐，脚本此前漏它，每次发版清空咩咩运行日志）
 $userZoneDirs = @('data', 'bin/rule-set', 'mode/Custom', 'logging')
-$binKeepFiles = @('sing-box.exe', 'xray.exe', 'ip2region.xdb', 'ip2region_v6.xdb')
+$binKeepFiles = @('sing-box.exe', 'xray.exe', 'mihomo.exe', 'ip2region.xdb', 'ip2region_v6.xdb')
 $stash = "$OutputPath.userzone_stash"
 if ( Test-Path $stash ) {
 	# 上轮炸停残档：逐项合并回现有 release（绝不整体替换——替换曾把已放回的内核随 release 一起丢掉 2026-10-31）。

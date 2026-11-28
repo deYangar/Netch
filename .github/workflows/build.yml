@@ -12,6 +12,8 @@ env:
   SINGBOX_SHA256: 99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df
   XRAY_VERSION: v26.10.21
   XRAY_ZIP_SHA256: fc58c39ee2f2717b4c54d28d374362389e5319b20ae44aea76ea45a5243ec827
+  MIHOMO_VERSION: v1.19.34
+  MIHOMO_ZIP_SHA256: 703e325bfeee582f874b06d054eaae55ab7c194645d1835411685aafa85da5ea
 
 jobs:
   build:
@@ -36,6 +38,7 @@ jobs:
         run: |
           dotnet build SingboxConfigVerifier/SingboxConfigVerifier.csproj -c Release --nologo
           dotnet build XrayConfigVerifier/XrayConfigVerifier.csproj -c Release --nologo
+          dotnet build MihomoConfigVerifier/MihomoConfigVerifier.csproj -c Release --nologo
 
       # verifier 依赖真实内核二进制：从官方 release 固定版本下载并按 SHA256 校验
       - name: Fetch kernels
@@ -56,11 +59,23 @@ jobs:
           Expand-Archive xray.zip -DestinationPath tools/xray -Force
           Copy-Item tools/xray/xray.exe tools/bin/xray.exe
 
+          $asset = "mihomo-windows-amd64-v1-$env:MIHOMO_VERSION.zip"
+          $mihomoUrl = "https://github.com/MetaCubeX/mihomo/releases/download/$env:MIHOMO_VERSION/$asset"
+          Invoke-WebRequest -Uri $mihomoUrl -OutFile mihomo.zip
+          $mihomoHash = (Get-FileHash mihomo.zip -Algorithm SHA256).Hash.ToLower()
+          if ($mihomoHash -ne $env:MIHOMO_ZIP_SHA256) { throw "mihomo checksum mismatch: $mihomoHash" }
+          Expand-Archive mihomo.zip -DestinationPath tools/mihomo -Force
+          # 包内文件名不是 mihomo.exe（mihomo-windows-amd64-v1.exe）
+          Copy-Item tools/mihomo/mihomo-windows-amd64-v1.exe tools/bin/mihomo.exe
+
       - name: sing-box config check
         run: dotnet run --project SingboxConfigVerifier -c Release --no-build -- verify_out --check tools/bin/sing-box.exe
 
       - name: Xray config check
         run: dotnet run --project XrayConfigVerifier -c Release --no-build -- verify_out_xray tools/bin/xray.exe tools/bin/sing-box.exe
+
+      - name: mihomo config check
+        run: dotnet run --project MihomoConfigVerifier -c Release --no-build -- verify_out_mihomo tools/bin/mihomo.exe
 
       - name: Upload verify output
         if: always()
@@ -70,4 +85,5 @@ jobs:
           path: |
             verify_out
             verify_out_xray
+            verify_out_mihomo
           retention-days: 7

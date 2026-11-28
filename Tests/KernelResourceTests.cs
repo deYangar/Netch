@@ -109,25 +109,25 @@ public class KernelResourceTests
     {
         var singbox = ExternalResourceService.Find("kernel.singbox")!;
         var xray = ExternalResourceService.Find("kernel.xray")!;
-        var cleanup = EnsureFakeKernels("xray.exe");
+        var cleanup = EnsureFakeKernels("xray.exe", "mihomo.exe");
 
         try
         {
-            // sing-box 禁用：SS 节点（默认路由 sing-box）启动被拦（全自动路由，禁用即拦）
+            // sing-box 禁用：明文 Trojan（阶段 3 新表唯一常规路由 sing-box 的形态）启动被拦（全自动路由，禁用即拦）
             ExternalResourceService.MutateStateAsync(singbox, s => s.Disabled = true).GetAwaiter().GetResult();
             var ex = Assert.ThrowsExactly<MessageException>(
-                () => MainController.CreateServerController(new Netch.Servers.Socks5Server()));
+                () => MainController.CreateServerController(new Netch.Servers.TrojanServer { TLSSecureType = "none" }));
             StringAssert.Contains(ex.Message, "sing-box");
 
-            // sing-box 禁用不影响 Xray 兜底：kcp VMess 仍路由 XrayController
-            var kcp = new Netch.Servers.VMessServer { TransferProtocol = "kcp" };
-            Assert.IsInstanceOfType(MainController.CreateServerController(kcp), typeof(Netch.Servers.XrayController));
+            // sing-box 禁用不影响 mihomo 默认：SS 节点仍路由 MihomoController
+            var ss = new Netch.Servers.ShadowsocksServer();
+            Assert.IsInstanceOfType(MainController.CreateServerController(ss), typeof(Netch.Servers.Mihomo.MihomoController));
 
             ExternalResourceService.MutateStateAsync(singbox, s => s.Disabled = false).GetAwaiter().GetResult();
 
             // xhttp 节点在 Xray 禁用时被拦
             ExternalResourceService.MutateStateAsync(xray, s => s.Disabled = true).GetAwaiter().GetResult();
-            var vless = new Netch.Servers.VLESSServer { TransferProtocol = "xhttp" };
+            var vless = new Netch.Servers.VLESSServer { TransferProtocol = "xhttp", FakeType = "bogus" };
             Assert.ThrowsExactly<MessageException>(() => MainController.CreateServerController(vless));
 
             // 恢复后同一节点正常路由到 Xray
@@ -159,22 +159,24 @@ public class KernelResourceTests
     [TestMethod]
     public void RetiredProtocols_RoutePerRetirementPlan()
     {
-        // 拍板 A：SSR / 旧 XTLS flow / 裸 QUIC 传输（随包 Xray 26.10.21 已删，双死）明确报「不再支持」；
-        // 明文 Trojan / mKCP 自动兜底 Xray
-        var cleanup = EnsureFakeKernels("xray.exe");
+        // 2026-11-29 拍板：SSR 恢复（经 mihomo）；QUIC 传输恢复（经 sing-box，实测 E10）；
+        // 旧 XTLS flow 维持明确报「不再支持」；明文 Trojan 归 sing-box（拍板 ⑤ 后不再由 Xray 兜底）
+        var cleanup = EnsureFakeKernels("xray.exe", "mihomo.exe", "sing-box.exe");
         try
         {
-            Assert.ThrowsExactly<MessageException>(
-                () => MainController.CreateServerController(new Netch.Servers.ShadowsocksRServer()));
+            Assert.IsInstanceOfType(
+                MainController.CreateServerController(new Netch.Servers.ShadowsocksRServer()),
+                typeof(Netch.Servers.Mihomo.MihomoController));
             Assert.ThrowsExactly<MessageException>(
                 () => MainController.CreateServerController(new Netch.Servers.VLESSServer { TLSSecureType = "xtls" }));
             Assert.ThrowsExactly<MessageException>(
                 () => MainController.CreateServerController(new Netch.Servers.TrojanServer { TLSSecureType = "xtls" }));
-            Assert.ThrowsExactly<MessageException>(
-                () => MainController.CreateServerController(new Netch.Servers.VMessServer { TransferProtocol = "quic" }));
+            Assert.IsInstanceOfType(
+                MainController.CreateServerController(new Netch.Servers.VMessServer { TransferProtocol = "quic" }),
+                typeof(Netch.Servers.SingboxController));
             Assert.IsInstanceOfType(
                 MainController.CreateServerController(new Netch.Servers.TrojanServer { TLSSecureType = "none" }),
-                typeof(Netch.Servers.XrayController));
+                typeof(Netch.Servers.SingboxController));
         }
         finally
         {

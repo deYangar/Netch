@@ -16,6 +16,8 @@ env:
   SINGBOX_SHA256: 99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df
   XRAY_VERSION: v26.10.21
   XRAY_ZIP_SHA256: fc58c39ee2f2717b4c54d28d374362389e5319b20ae44aea76ea45a5243ec827
+  MIHOMO_VERSION: v1.19.34
+  MIHOMO_ZIP_SHA256: 703e325bfeee582f874b06d054eaae55ab7c194645d1835411685aafa85da5ea
 
 permissions:
   contents: write
@@ -78,6 +80,7 @@ jobs:
         run: |
           dotnet build SingboxConfigVerifier/SingboxConfigVerifier.csproj -c Release --nologo
           dotnet build XrayConfigVerifier/XrayConfigVerifier.csproj -c Release --nologo
+          dotnet build MihomoConfigVerifier/MihomoConfigVerifier.csproj -c Release --nologo
 
       - name: Fetch kernels
         shell: pwsh
@@ -97,11 +100,22 @@ jobs:
           Expand-Archive xray.zip -DestinationPath tools/xray -Force
           Copy-Item tools/xray/xray.exe tools/bin/xray.exe
 
+          $asset = "mihomo-windows-amd64-v1-$env:MIHOMO_VERSION.zip"
+          $mihomoUrl = "https://github.com/MetaCubeX/mihomo/releases/download/$env:MIHOMO_VERSION/$asset"
+          Invoke-WebRequest -Uri $mihomoUrl -OutFile mihomo.zip
+          $mihomoHash = (Get-FileHash mihomo.zip -Algorithm SHA256).Hash.ToLower()
+          if ($mihomoHash -ne $env:MIHOMO_ZIP_SHA256) { throw "mihomo checksum mismatch: $mihomoHash" }
+          Expand-Archive mihomo.zip -DestinationPath tools/mihomo -Force
+          Copy-Item tools/mihomo/mihomo-windows-amd64-v1.exe tools/bin/mihomo.exe
+
       - name: sing-box config check
         run: dotnet run --project SingboxConfigVerifier -c Release --no-build -- verify_out --check tools/bin/sing-box.exe
 
       - name: Xray config check
         run: dotnet run --project XrayConfigVerifier -c Release --no-build -- verify_out_xray tools/bin/xray.exe tools/bin/sing-box.exe
+
+      - name: mihomo config check
+        run: dotnet run --project MihomoConfigVerifier -c Release --no-build -- verify_out_mihomo tools/bin/mihomo.exe
 
       # 组件预置进 release/bin = build.ps1 的用户区 stash 链路会收走再放回进 zip，与本地发版同一路径。
       # ip2region 上游 master 漂移不锁 hash，只卡运行时同口径 MinBytes（v4≥1MB / v6≥20MB）
@@ -111,6 +125,7 @@ jobs:
           New-Item -ItemType Directory -Force release/bin | Out-Null
           Copy-Item tools/bin/sing-box.exe release/bin/
           Copy-Item tools/bin/xray.exe release/bin/
+          Copy-Item tools/bin/mihomo.exe release/bin/
 
           $v4 = "https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data/ip2region_v4.xdb"
           $v6 = "https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data/ip2region_v6.xdb"
@@ -144,6 +159,7 @@ jobs:
             'Netch/Resources/7za.exe',
             'Netch/bin/sing-box.exe',
             'Netch/bin/xray.exe',
+            'Netch/bin/mihomo.exe',
             'Netch/bin/Redirector.bin',
             'Netch/bin/nfapi.dll',
             'Netch/bin/RouteHelper.bin',

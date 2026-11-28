@@ -20,7 +20,8 @@ public static class KernelBootstrap
     public static readonly (string ResourceName, string ExeName)[] Kernels =
     {
         ("Netch.KernelEmbed.sing-box.zip", "sing-box.exe"),
-        ("Netch.KernelEmbed.xray.zip", "xray.exe")
+        ("Netch.KernelEmbed.xray.zip", "xray.exe"),
+        ("Netch.KernelEmbed.mihomo.zip", "mihomo.exe")
     };
 
     /// <summary>启动早期调用（App.OnStartup，CWD 切到 NetchDir 之后）。全程静默不抛</summary>

@@ -1,0 +1,60 @@
+{
+  "inbounds": [
+    {
+      "port": 2801,
+      "protocol": "socks",
+      "listen": "127.0.0.1",
+      "settings": {
+        "auth": "noauth",
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "vmess",
+      "settings": {
+        "vnext": [
+          {
+            "address": "::1",
+            "port": 80,
+            "users": [
+              {
+                "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+                "alterId": 0,
+                "security": "auto"
+              }
+            ]
+          }
+        ],
+        "port": 0,
+        "packetEncoding": "xudp",
+        "mtu": 0
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "none",
+        "tcpSettings": {
+          "header": {
+            "type": "http",
+            "request": {
+              "path": [
+                "/"
+              ],
+              "headers": {
+                "Host": [
+                  "fake.example.com"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "mux": {
+        "enabled": false,
+        "packetEncoding": "xudp",
+        "concurrency": -1
+      }
+    }
+  ]
+}

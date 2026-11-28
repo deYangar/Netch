@@ -104,12 +104,41 @@ public static class CoreUpdater
         }
     };
 
-    /// <summary>资源键 → 更新通道（三处硬编码映射的查表统一出口；阶段 3 登记 mihomo）。
-    ///     声明在两个通道字段之后——静态初始化按声明顺序执行，放前面会拿到 null</summary>
+    /// <summary>mihomo 通道（版本冒烟必须 -v：mihomo 没有 version 子命令，误用会按正常启动处理；探针纪律 2026-11-29）</summary>
+    public static readonly KernelChannel Mihomo = new()
+    {
+        ExeName = "mihomo.exe",
+        ResourceKey = "kernel.mihomo",
+        Kind = CoreKind.Mihomo,
+        Owner = "MetaCubeX",
+        Repo = "mihomo",
+        // windows-amd64-v1-v 精确命中老 CPU 兼容版（默认版 windows-amd64-v1.19.34.zip 短一截不匹配）；dgst 校验文件排除
+        AssetKeyword = "windows-amd64-v1-v",
+        AssetExcludes = new[] { "dgst" },
+        DisplayName = "mihomo",
+        VersionArguments = "-v",
+        ArchiveExeName = "mihomo-windows-amd64-v1.exe",
+        ParseVersion = output =>
+        {
+            foreach (var line in output.GetLines(false))
+            {
+                // -v 首行形如 "Mihomo Meta v1.19.34 windows amd64 with go1.26.11 ..."
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 3 && parts[0].Equals("Mihomo", StringComparison.OrdinalIgnoreCase) && parts[1].Equals("Meta", StringComparison.OrdinalIgnoreCase))
+                    return parts[2].TrimStart('v');
+            }
+
+            return null;
+        }
+    };
+
+    /// <summary>资源键 → 更新通道（三处硬编码映射的查表统一出口）。
+    ///     声明在三个通道字段之后——静态初始化按声明顺序执行，放前面会拿到 null</summary>
     public static readonly IReadOnlyDictionary<string, KernelChannel> Channels = new Dictionary<string, KernelChannel>
     {
         [SingBox.ResourceKey] = SingBox,
-        [Xray.ResourceKey] = Xray
+        [Xray.ResourceKey] = Xray,
+        [Mihomo.ResourceKey] = Mihomo
     };
 
     /// <summary>

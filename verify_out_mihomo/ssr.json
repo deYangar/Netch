@@ -1,0 +1,33 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "external-controller": "127.0.0.1:39101",
+  "listeners": [
+    {
+      "name": "netch",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "port": "39100",
+      "udp": true
+    }
+  ],
+  "proxies": [
+    {
+      "name": "upstream",
+      "type": "ssr",
+      "server": "203.0.113.10",
+      "port": 8388,
+      "udp": true,
+      "cipher": "aes-256-cfb",
+      "password": "pw",
+      "protocol": "origin",
+      "protocol-param": "",
+      "obfs": "plain",
+      "obfs-param": ""
+    }
+  ],
+  "rules": [
+    "MATCH,upstream"
+  ]
+}
