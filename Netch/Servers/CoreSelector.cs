@@ -182,12 +182,9 @@ public static class CoreSelector
         var reason = "";
         var downgraded = false;
 
-        // S3: 模式数据面闸门
+        // S3: 模式数据面闸门（阶段 6 收口：Dns/Rules mihomo 已承接，只剩两个永久回落条件）
         if (mode != null && kind == CoreKind.Mihomo)
         {
-            var needsDns = mode is Redirector redirector ? (redirector.FilterDNS ?? Global.Settings.Redirector.FilterDNS) : false;
-            var needsRules = mode is Redirector { Rules: { Count: > 0 } };
-
             if (mode is TunMode)
             {
                 // TUN 恒 sing-box；能表达则回落，不能则保持原判（调用方断言报「TUN 仅支持 sing-box 可表达的节点」）
@@ -202,14 +199,14 @@ public static class CoreSelector
                     downgraded = true;
                 }
             }
-            else if (needsDns || needsRules)
+            else if (mode is Redirector { Rules: { Count: > 0 } } rulesMode && MihomoRuleTranslator.NeedsSingboxFallback(rulesMode.Rules))
             {
-                // DNS 接管 / 路由规则数据面 mihomo 尚未实现（阶段 5/6）：回落 sing-box；
-                // 不能被 sing-box 表达的节点保持原判——运行时的 DNS 未分流/规则拒绝在编排层显式处理
+                // 永久回落条件（方案 6.3）：嗅探协议维度（E5：mihomo 不按嗅探协议路由）或
+                // 自定义远程 .srs 规则集（sing-box 专有格式）
                 if (SingboxExpressible(primary))
                 {
                     kind = CoreKind.Singbox;
-                    reason = "core.fallback.needDataPlane";
+                    reason = "core.fallback.unsupportedRules";
                 }
                 else
                 {

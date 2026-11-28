@@ -798,6 +798,9 @@
   <data name="core.fallback.tunNeedsSingbox" xml:space="preserve">
     <value>TUN mode is only supported by sing-box</value>
   </data>
+  <data name="core.fallback.unsupportedRules" xml:space="preserve">
+    <value>mode uses sniff-protocol rules or remote .srs rule sets (handled by sing-box)</value>
+  </data>
 <data name="env.actionOpenDirectory" xml:space="preserve">
     <value>Open directory</value>
   </data>
@@ -1244,7 +1247,10 @@
   <data name="mihomo.nodeTypeNotSupported0" xml:space="preserve">
     <value>mihomo does not support node type {0}.</value>
   </data>
-  <data name="mihomo.realityNotPreservable" xml:space="preserve">
+    <data name="mihomo.protocolDimensionNotSupported" xml:space="preserve">
+    <value>mihomo cannot route by sniffed protocol; this mode is routed to sing-box</value>
+  </data>
+<data name="mihomo.realityNotPreservable" xml:space="preserve">
     <value>mihomo cannot preserve this REALITY configuration.</value>
   </data>
   <data name="mihomo.seeLog0" xml:space="preserve">

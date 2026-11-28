@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text.Json.Serialization;
 using Netch.Localization;
 using Netch.Models;
+using Netch.Models.Modes;
 using Netch.Utils;
 
 namespace Netch.Servers.Mihomo;
@@ -19,7 +20,7 @@ public static class MihomoConfig
     ///     绑死，改名两边一起改）+ Clash API（连接观测/延迟/流量分账，实测 E4 兼容）
     /// </summary>
     public static Dictionary<string, object?> Build(Server server, string upstream, string listen, ushort port, ushort clashApiPort,
-        DnsConfig? dnsPolicy = null, ushort? dnsListenPort = null)
+        DnsConfig? dnsPolicy = null, ushort? dnsListenPort = null, List<RouteRule>? rules = null)
     {
         var config = new Dictionary<string, object?>
         {
@@ -32,7 +33,38 @@ public static class MihomoConfig
             ["rules"] = new[] { "MATCH,upstream" }
         };
         FillDns(config, dnsPolicy, dnsListenPort);
+        FillRules(config, rules, "upstream");
         return config;
+    }
+
+    /// <summary>
+    ///     路由规则段（阶段 6）：翻译 RE 规则 + sniffer（首条 action=sniff 的 sing-box 对应物，实测 #70 形态）。
+    ///     规则为空不生成 sniffer 与 rule-providers
+    /// </summary>
+    public static void FillRules(Dictionary<string, object?> config, List<RouteRule>? rules, string proxyTarget)
+    {
+        if (rules is not { Count: > 0 })
+            return;
+
+        var (translated, providers, needSniffer) = MihomoRuleTranslator.Translate(rules, proxyTarget);
+        if (needSniffer)
+        {
+            config["sniffer"] = new Dictionary<string, object>
+            {
+                ["enable"] = true,
+                ["sniff"] = new Dictionary<string, object>
+                {
+                    ["TLS"] = new { ports = new object[] { 443, 8443 } },
+                    ["HTTP"] = new { ports = new object[] { 80, "8080-8880" }, overrideDestination = false },
+                    ["QUIC"] = new { ports = new object[] { 443, 8443 } }
+                }
+            };
+        }
+
+        if (providers.Count > 0)
+            config["rule-providers"] = providers;
+
+        config["rules"] = translated.ToArray();
     }
 
     /// <summary>
@@ -155,7 +187,8 @@ public static class MihomoConfig
     /// </summary>
     public static (Dictionary<string, object?> Config, IReadOnlyDictionary<string, Server> TagMap) BuildMulti(
         IReadOnlyList<Server> servers, Server primary, string listen, ushort port, ushort clashApiPort,
-        IReadOnlyDictionary<Server, string> resolved, DnsConfig? dnsPolicy = null, ushort? dnsListenPort = null)
+        IReadOnlyDictionary<Server, string> resolved, DnsConfig? dnsPolicy = null, ushort? dnsListenPort = null,
+        List<RouteRule>? rules = null)
     {
         var tagMap = new Dictionary<string, Server>();
         var proxies = new List<Dictionary<string, object?>>();
@@ -221,6 +254,7 @@ public static class MihomoConfig
             ["rules"] = new[] { "MATCH,proxy" }
         };
         FillDns(config, dnsPolicy, dnsListenPort);
+        FillRules(config, rules, "proxy");
 
         return (config, tagMap);
     }
