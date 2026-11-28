@@ -1,5 +1,6 @@
 ﻿using Microsoft.VisualStudio.Threading;
 using Netch.Controllers;
+using Netch.Interfaces;
 using Netch.Models;
 using Netch.Servers;
 using Timer = System.Timers.Timer;
@@ -49,7 +50,7 @@ public static class DelayTestHelper
         {
             // 多节点 sing-box 实例在跑：经各出站真实访问测试地址（Clash API），
             // 比裸 TCPing/ICMPing 更能反映节点可用性；不在实例内的节点回落旧测法
-            if (MainController.ServerController is SingboxController { MultiNode: true, ClashApiPort: not null } controller)
+            if (MainController.ServerController is IMultiNodeController { MultiNode: true } controller and IClashApiProvider { ClashApiPort: not null } provider)
             {
                 var taggedServers = controller.OutboundTagMap.Values.ToHashSet();
 
@@ -57,7 +58,7 @@ public static class DelayTestHelper
                     {
                         using (await PoolLock.EnterAsync())
                         {
-                            var delay = await ClashApiClient.GetProxyDelayAsync(controller.ClashApiPort!.Value, kv.Key);
+                            var delay = await ClashApiClient.GetProxyDelayAsync(provider.ClashApiPort!.Value, kv.Key);
                             kv.Value.SetDelay(delay ?? -4);
                         }
                     })
@@ -109,7 +110,7 @@ public static class DelayTestHelper
 
             try
             {
-                if (MainController.ServerController is SingboxController { MultiNode: true, ClashApiPort: not null } controller)
+                if (MainController.ServerController is IMultiNodeController { MultiNode: true } controller and IClashApiProvider { ClashApiPort: not null } provider)
                 {
                     var taggedServers = controller.OutboundTagMap.Values.ToHashSet();
 
@@ -118,7 +119,7 @@ public static class DelayTestHelper
                     foreach (var s in controller.OutboundTagMap.Values.Where(s => !resolved.ContainsKey(s)))
                         s.SetDelay(-2);
 
-                    var port = controller.ClashApiPort!.Value;
+                    var port = provider.ClashApiPort!.Value;
                     var groups = controller.OutboundTagMap
                         .Where(kv => resolved.ContainsKey(kv.Value))
                         .GroupBy(kv => resolved[kv.Value].ToString())

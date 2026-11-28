@@ -20,4 +20,14 @@ public class AnytlsServer : Server
     ///     TLS SNI（空=使用节点地址）
     /// </summary>
     public string? Host { get; set; }
+
+    public override string GetTlsSecurity()
+    {
+        return "tls";
+    }
+
+    public override string? GetSni()
+    {
+        return string.IsNullOrWhiteSpace(Host) ? null : Host;
+    }
 }

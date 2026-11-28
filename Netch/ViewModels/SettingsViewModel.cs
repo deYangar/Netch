@@ -46,8 +46,9 @@ public partial class SettingsViewModel : ObservableObject
         };
 
         // 内核行引擎（R2 资源框架：互斥/状态写回/停-换-启在其内；R3 由 ResourceRowViewModel 统一转发）
-        SingBoxVm = new KernelChannelViewModel(CoreUpdater.SingBox);
-        XrayVm = new KernelChannelViewModel(CoreUpdater.Xray);
+        // 通道查表构建（1.5），新增内核通道时此处零改动
+        foreach (var channel in CoreUpdater.Channels.Values)
+            KernelVms[channel.ResourceKey] = new KernelChannelViewModel(channel);
 
         // R4 徽章驱动：调度器静默检查结果反馈到行（页面实例经 _pages 缓存常驻，静态事件订阅与 AboutViewModel 同模式）
         ExternalResourceScheduler.ResourceUpdatable += OnSchedulerUpdatable;
@@ -83,8 +84,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private IEnumerable<ResourceRowViewModel> RowsByKey => KernelRows.Concat(RuleSetRows).Concat(DataRows);
 
-    private readonly KernelChannelViewModel SingBoxVm;
-    private readonly KernelChannelViewModel XrayVm;
+    private readonly Dictionary<string, KernelChannelViewModel> KernelVms = new();
 
     /// <summary>当前类目索引（左导航绑定；九面板按此显隐）</summary>
     [ObservableProperty]
@@ -345,12 +345,8 @@ public partial class SettingsViewModel : ObservableObject
         DataRows.Clear();
         foreach (var resource in ExternalResourceService.All)
         {
-            var row = new ResourceRowViewModel(resource, resource.Key switch
-            {
-                "kernel.singbox" => SingBoxVm,
-                "kernel.xray" => XrayVm,
-                _ => null
-            });
+            var row = new ResourceRowViewModel(resource,
+                KernelVms.GetValueOrDefault(resource.Key));
             row.DeleteHostHandler = DeleteCustomRuleSetAsync;
             row.EditHostHandler = EditCustomRuleSetAsync;
 

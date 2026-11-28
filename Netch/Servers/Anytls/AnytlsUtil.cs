@@ -41,10 +41,6 @@ public class AnytlsUtil : IServerUtil
         return $"anytls://{HttpUtility.UrlEncode(server.Password)}@{server.Hostname}:{server.Port}{query}#{HttpUtility.UrlEncode(server.Remark)}";
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

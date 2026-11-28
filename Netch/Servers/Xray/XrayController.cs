@@ -24,6 +24,9 @@ public class XrayController : Guard, IServerController
 
     public override string Name => "Xray";
 
+    /// <summary>内核归属（IsRunningChannel 按此比较；调度决策经 CoreSelector）</summary>
+    public CoreKind Kind => CoreKind.Xray;
+
     public ushort? Socks5LocalPort { get; set; }
 
     public string? LocalAddress { get; set; }

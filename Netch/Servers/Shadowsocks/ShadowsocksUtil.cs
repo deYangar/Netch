@@ -41,10 +41,6 @@ public class ShadowsocksUtil : IServerUtil
                HttpUtility.UrlEncode(server.Remark);
     }
 
-    public IServerController GetController()
-    {
-        return new ShadowsocksController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

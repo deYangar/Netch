@@ -9,7 +9,7 @@ using Netch.Utils;
 
 namespace Netch.Servers;
 
-public class SingboxController : Guard, IServerController
+public class SingboxController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider
 {
     public SingboxController() : base("sing-box.exe")
     {
@@ -52,6 +52,14 @@ public class SingboxController : Guard, IServerController
     public ushort? ClashApiPort { get; protected set; }
 
     public bool MultiNode => OutboundTagMap.Count > 1;
+
+    /// <summary>内核归属（IsRunningChannel 按此比较；调度决策经 CoreSelector）</summary>
+    public CoreKind Kind => CoreKind.Singbox;
+
+    /// <summary>DNS 经 SOCKS 通道交内核 dns 模块分流（hijack-dns，2026-11-18 方案）</summary>
+    public DnsTakeover DnsTakeover => DnsTakeover.ViaSocks;
+
+    public ushort? DnsListenPort => null;
 
     public virtual async Task<Socks5Server> StartAsync(Server s)
     {

@@ -37,4 +37,20 @@ public class TrojanServer : Server
             _tlsSecureType = value;
         }
     }
+
+    // Host 在 Trojan 语义为 TLS SNI（伪装域名字段随阶段 8 传输层支持另起 RequestHost）
+    public override string? GetSni()
+    {
+        return string.IsNullOrWhiteSpace(Host) ? null : Host;
+    }
+
+    public override string GetTlsSecurity()
+    {
+        return TLSSecureType switch
+        {
+            "tls" => "tls",
+            "reality" => "reality",
+            _ => "none"
+        };
+    }
 }

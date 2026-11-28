@@ -91,6 +91,7 @@ public class I18NTests
             "stun.syncthing.net",
             "kernel.singbox",
             "kernel.xray",
+            "kernel.mihomo",
             "geo.ip2region",
             "stun.list",
             "clash.meta",

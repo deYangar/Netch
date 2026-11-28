@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Netch.Models;
 using Netch.Models.GitHubRelease;
+using Netch.Servers;
 using Netch.Utils;
 using Netch.Localization;
 
@@ -10,8 +11,8 @@ namespace Netch.Controllers;
 
 /// <summary>
 ///     内核更新器：从官方 GitHub release 下载内核压缩包，按 asset digest（sha256）校验后安全替换 bin\ 下的内核。
-///     替换前自动备份旧文件，替换后以 version 输出冒烟，失败自动回滚。
-///     双核 sing-box / Xray 均走官方 release 通道
+///     替换前自动备份旧文件，替换后以版本参数输出冒烟，失败自动回滚。
+///     三核 sing-box / Xray / mihomo 均走官方 release 通道（通道经 <see cref="Channels"/> 按资源键查表）
 /// </summary>
 public static class CoreUpdater
 {
@@ -20,8 +21,11 @@ public static class CoreUpdater
         /// <summary>bin\ 下的内核文件名，如 sing-box.exe</summary>
         public string ExeName { get; init; } = "";
 
-        /// <summary>外部资源注册键（R 线：kernel.singbox / kernel.xray）</summary>
+        /// <summary>外部资源注册键（R 线：kernel.singbox / kernel.xray / kernel.mihomo）</summary>
         public string ResourceKey { get; init; } = "";
+
+        /// <summary>内核归属（与 ServerController.Kind 对应；IsRunningChannel 按此比较）</summary>
+        public CoreKind Kind { get; init; }
 
         /// <summary>官方仓库 owner/repo</summary>
         public string Owner { get; init; } = "";
@@ -35,6 +39,16 @@ public static class CoreUpdater
         public string[] AssetExcludes { get; init; } = Array.Empty<string>();
 
         public string DisplayName { get; init; } = "";
+
+        /// <summary>
+        ///     版本冒烟参数（内核探针纪律，2026-11-29）：各内核认的参数不同——
+        ///     sing-box/xray 是 version 子命令；mihomo 没有 version 子命令，<c>mihomo version</c>
+        ///     会按正常启动处理（自建配置、抢端口、常驻），只认 <c>-v</c>
+        /// </summary>
+        public string VersionArguments { get; init; } = "version";
+
+        /// <summary>压缩包内的内核文件名；null = 与 <see cref="ExeName"/> 相同（mihomo 包内是 mihomo-windows-amd64-v1.exe）</summary>
+        public string? ArchiveExeName { get; init; }
 
         /// <summary>
         ///     版本输出解析委托；null 时用默认逻辑（输出中找 "version" 后的版本号，sing-box 形如 "sing-box version 1.14.4"）。
@@ -57,6 +71,7 @@ public static class CoreUpdater
     {
         ExeName = "sing-box.exe",
         ResourceKey = "kernel.singbox",
+        Kind = CoreKind.Singbox,
         Owner = "SagerNet",
         Repo = "sing-box",
         AssetKeyword = "windows-amd64.zip",
@@ -68,6 +83,7 @@ public static class CoreUpdater
     {
         ExeName = "xray.exe",
         ResourceKey = "kernel.xray",
+        Kind = CoreKind.Xray,
         Owner = "XTLS",
         Repo = "Xray-core",
         // windows-64.zip 同时命中 Xray-windows-arm64-v8a.zip、.dgst 校验文件，一并排除
@@ -88,6 +104,14 @@ public static class CoreUpdater
         }
     };
 
+    /// <summary>资源键 → 更新通道（三处硬编码映射的查表统一出口；阶段 3 登记 mihomo）。
+    ///     声明在两个通道字段之后——静态初始化按声明顺序执行，放前面会拿到 null</summary>
+    public static readonly IReadOnlyDictionary<string, KernelChannel> Channels = new Dictionary<string, KernelChannel>
+    {
+        [SingBox.ResourceKey] = SingBox,
+        [Xray.ResourceKey] = Xray
+    };
+
     /// <summary>
     ///     查询 bin\ 下内核的已安装版本（<c>kernel version</c> 输出首行）；文件不存在返回 null
     /// </summary>
@@ -100,7 +124,7 @@ public static class CoreUpdater
         var psi = new ProcessStartInfo
         {
             FileName = exePath,
-            Arguments = "version",
+            Arguments = channel.VersionArguments,
             WorkingDirectory = Path.Combine(Global.NetchDir, "bin"),
             CreateNoWindow = true,
             UseShellExecute = false,
@@ -176,12 +200,7 @@ public static class CoreUpdater
     /// </summary>
     internal static bool IsRunningChannel(KernelChannel channel)
     {
-        return MainController.ServerController switch
-        {
-            Servers.SingboxController => channel == SingBox,
-            Servers.XrayController => channel == Xray,
-            _ => false
-        };
+        return MainController.ServerController?.Kind == channel.Kind;
     }
 
     /// <summary>替换成功/失败后是否拉起内核：曾在跑 且 用户开了内核自动重启（R 线 §4.3）</summary>
@@ -298,7 +317,7 @@ public static class CoreUpdater
             Directory.Delete(extractDir, true);
         System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, extractDir, true);
 
-        var kernelFile = Directory.EnumerateFiles(extractDir, channel.ExeName, SearchOption.AllDirectories).FirstOrDefault();
+        var kernelFile = Directory.EnumerateFiles(extractDir, channel.ArchiveExeName ?? channel.ExeName, SearchOption.AllDirectories).FirstOrDefault();
         if (kernelFile == null)
             throw new MessageException(I18N.T("update.kernelFileNotFoundRelease"));
 

@@ -38,10 +38,6 @@ public class SSHUtil : IServerUtil
         return V2rayUtils.GetVShareLink(s, "ssh");
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

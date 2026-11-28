@@ -46,10 +46,6 @@ public class TUICUtil : IServerUtil
         return $"tuic://{server.Uuid}:{HttpUtility.UrlEncode(server.Password)}@{server.Hostname}:{server.Port}?{string.Join("&", query)}#{HttpUtility.UrlEncode(server.Remark)}";
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

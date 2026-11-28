@@ -40,6 +40,24 @@ public class TUICServer : Server
     ///     TLS ALPN（空=内核默认 h3）
     /// </summary>
     public string? Alpn { get; set; }
+
+    public override string GetTlsSecurity()
+    {
+        return "tls";
+    }
+
+    public override string? GetSni()
+    {
+        return string.IsNullOrWhiteSpace(Host) ? null : Host;
+    }
+
+    public override List<string>? GetAlpn()
+    {
+        if (string.IsNullOrWhiteSpace(Alpn))
+            return null;
+
+        return Alpn.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    }
 }
 
 public static class TUICGlobal

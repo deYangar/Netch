@@ -1,3 +1,4 @@
+using Netch.Interfaces;
 using System.ComponentModel;
 using Microsoft.VisualStudio.Threading;
 using System.Diagnostics;
@@ -223,7 +224,7 @@ public partial class MainViewModel : ObservableObject
     {
         // 流量统计：sing-box 内核（进程/TUN 同源）经 Clash API 按出站分账（状态栏已使用=仅代理，流速拆代理/直连）；
         // 其余内核无此接口，回退 ETW 统计内核进程总流量（含直连）。两路均自防重入
-        if (MainController.ServerController is SingboxController { ClashApiPort: not null })
+        if (MainController.ServerController is IClashApiProvider { ClashApiPort: not null })
             Task.Run(ClashTrafficMonitor.RunAsync).Forget();
         else
         {

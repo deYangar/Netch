@@ -38,6 +38,11 @@ public class VLESSServer : VMessServer
     ///     Reality Short ID（sid）
     /// </summary>
     public string? RealityShortId { get; set; }
+
+    public override string? GetFlow()
+    {
+        return string.IsNullOrWhiteSpace(Flow) ? null : Flow;
+    }
 }
 
 public class VLESSGlobal

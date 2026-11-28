@@ -35,4 +35,14 @@ public class Hysteria2Server : Server
     ///     salamander 混淆密码（空=不混淆）
     /// </summary>
     public string? ObfsPassword { get; set; }
+
+    public override string GetTlsSecurity()
+    {
+        return "tls";
+    }
+
+    public override string? GetSni()
+    {
+        return string.IsNullOrWhiteSpace(Host) ? null : Host;
+    }
 }

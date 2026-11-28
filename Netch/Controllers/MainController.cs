@@ -65,9 +65,10 @@ public static class MainController
             if (mode is TunMode tunMode)
             {
                 // TUN 模式（M4-1）：sing-box 单进程 mixed+tun 双入站合一，无本地 socks 中转；
-                // 仅 v2ray 可表达的节点（SSR/mKCP/xhttp 等）在 TUN 下无从接管，启动即报错指引换节点或内核
-                ServerController = CreateServerController(server);
-                if (ServerController is not SingboxController singboxController)
+                // 仅 sing-box 可表达的节点在 TUN 下无从接管，启动即报错指引换节点或内核
+                var tunDecision = CoreSelector.Decide(server, mode);
+                ServerController = CoreSelector.CreateController(tunDecision);
+                if (tunDecision.Kind != Servers.CoreKind.Singbox || ServerController is not SingboxController singboxController)
                     throw new MessageException(I18N.T("controller.tunModeOnlySupportedSing"));
 
                 singboxController.TunMode = tunMode;
@@ -96,6 +97,11 @@ public static class MainController
                 if (ServerController is SingboxController singboxController)
                 {
                     singboxController.Mode = mode as Models.Modes.ProcessMode.Redirector;
+                }
+                else if (mode is Models.Modes.ProcessMode.Redirector { Rules: { Count: > 0 } })
+                {
+                    // 当前内核不生成路由层规则，放行只会让「配了规则却不生效」静默发生（D2 显式化，2026-11-29）
+                    throw new MessageException(I18N.T("controller.kernel0NoRouteRules"));
                 }
                 else if (mode is Models.Modes.ProcessMode.Redirector { Rules: { Count: > 0 } })
                 {
@@ -301,69 +307,21 @@ public static class MainController
     }
 
     /// <summary>
-    ///     内核路由策略（2026-10-31 拍板去手选，全自动）：sing-box 唯一主力，Xray 按节点协议自动兜底
-    ///     （xhttp / mKCP / QUIC / tcp+http 伪装 / 明文 Trojan）。
-    ///     内核禁用闭环（R 线 §4.4）：外部资源页禁用的内核，任何路由路径都不再实例化。
+    ///     内核路由统一入口：CoreSelector 全量决策 + 禁用检查 + 实例化
+    ///     （2026-10-31 拍板去手选全自动；2026-11-29 起三核，决策细节见 CoreSelector）
     /// </summary>
     public static IServerController CreateServerController(Server server)
     {
-        var singBoxBlocked = IsResourceDisabled("kernel.singbox");
-        var xrayBlocked = IsResourceDisabled("kernel.xray");
-
-        switch (server)
-        {
-            // xhttp 优先于安全层判定：reality+xhttp 组合仅 Xray 同时支持两种能力（sing-box 无 xhttp 传输）
-            case VLESSServer { TransferProtocol: "xhttp" }:
-            case VMessServer { TransferProtocol: "xhttp" }:
-                if (xrayBlocked)
-                    throw new MessageException(I18N.TF("external.kernelBlocked0", "Xray"));
-                return new XrayController();
-
-            case AnytlsServer or Hysteria2Server or TUICServer:
-            case VLESSServer { TLSSecureType: "reality" }:
-                if (singBoxBlocked)
-                    throw new MessageException(I18N.TF("external.kernelBlocked0", "sing-box"));
-                return new SingboxController();
-
-            // SSR 是 v2ray-sn 自建改造版私有能力，随槽位退役（2026-10-31 拍板 A：明确报不再支持）
-            case ShadowsocksRServer:
-            // 旧 XTLS flow（xtls-rprx-direct）Xray 1.8+ 已删除，服务端生态已死：明确报不再支持
-            case VLESSServer { TLSSecureType: "xtls" }:
-            case TrojanServer { TLSSecureType: "xtls" }:
-            // 裸 QUIC 传输双死：sing-box 从未实现；随包 Xray 26.10.21 已删除该传输
-            // （实测 xray run -test 原文「QUIC transport … has been removed」，2026-10-31 施工探针）
-            case VMessServer { TransferProtocol: "quic" }:
-                throw new MessageException(I18N.TF("controller.serverType0NotSupported", server.Type));
-
-            // 协议语义在 sing-box 无等价实现，自动兜底 Xray（复用 V2rayConfigUtils 生成器）
-            // （tcp+http 伪装 / mKCP 传输 sing-box 均未实现或无法表达；明文 Trojan 非 sing-box 支持形态）
-            case VMessServer { TransferProtocol: "tcp", FakeType: "http" }:
-            case VMessServer { TransferProtocol: "kcp" }:
-            case TrojanServer { TLSSecureType: "none" }:
-                if (xrayBlocked)
-                    throw new MessageException(I18N.TF("external.kernelBlocked0", "Xray"));
-                return new XrayController();
-        }
-
-        if (singBoxBlocked)
-            throw new MessageException(I18N.TF("external.kernelBlocked0", "sing-box"));
-
-        return new SingboxController();
-    }
-
-    private static bool IsResourceDisabled(string key)
-    {
-        var resource = Services.ExternalResourceService.Find(key);
-        return resource != null && Services.ExternalResourceService.IsDisabled(resource);
+        return CoreSelector.CreateController(CoreSelector.Decide(server, Mode));
     }
 
     /// <summary>
-    ///     多节点 sing-box 实例运行期间，组内节点的延迟由 Clash API 实测维护，
+    ///     多节点实例运行期间，组内节点的延迟由 Clash API 实测维护，
     ///     TCPing 数值语义不同且会覆盖 API 延迟，对这些节点应跳过裸 TCPing
     /// </summary>
     public static bool IsMultiNodeMember(Server server)
     {
-        return ServerController is SingboxController { MultiNode: true } controller &&
+        return ServerController is IMultiNodeController { MultiNode: true } controller &&
                controller.OutboundTagMap.Values.Contains(server);
     }
 
@@ -374,11 +332,12 @@ public static class MainController
     /// </summary>
     public static async Task TestNodeDelayAsync(Server server)
     {
-        if (ServerController is SingboxController { ClashApiPort: not null } controller &&
+        if (ServerController is IClashApiProvider { ClashApiPort: not null } provider &&
+            ServerController is IMultiNodeController { MultiNode: true } controller &&
             controller.OutboundTagMap.Values.Contains(server))
         {
             var tag = controller.OutboundTagMap.First(kv => ReferenceEquals(kv.Value, server)).Key;
-            var delay = await ClashApiClient.GetProxyDelayAsync(controller.ClashApiPort.Value, tag);
+            var delay = await ClashApiClient.GetProxyDelayAsync(provider.ClashApiPort!.Value, tag);
             server.SetDelay(delay ?? -4);
         }
         else

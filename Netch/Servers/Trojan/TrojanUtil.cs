@@ -37,10 +37,6 @@ public class TrojanUtil : IServerUtil
         return $"trojan://{HttpUtility.UrlEncode(server.Password)}@{server.Hostname}:{server.Port}?sni={server.Host}#{server.Remark}";
     }
 
-    public IServerController GetController()
-    {
-        return new TrojanController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

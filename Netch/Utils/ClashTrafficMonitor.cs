@@ -1,4 +1,5 @@
 using Netch.Controllers;
+using Netch.Interfaces;
 using Netch.Enums;
 using Netch.Models;
 using Netch.Servers;
@@ -97,7 +98,7 @@ public static class ClashTrafficMonitor
             {
                 try
                 {
-                    var port = (MainController.ServerController as SingboxController)?.ClashApiPort;
+                    var port = (MainController.ServerController as IClashApiProvider)?.ClashApiPort;
                     if (port != null)
                     {
                         // 轮询失败（内核退出间隙）返回 null：跳过本轮，保留 LastSeen，
