@@ -351,6 +351,29 @@
                     <TextBlock Style="{StaticResource GroupTitle}" Text="{loc:I18N external.group.kernel}" />
                     <ItemsControl ItemsSource="{Binding KernelRows}" ItemTemplate="{StaticResource ResourceRowTemplate}" />
 
+                    <!-- 自定义内核（阶段 9）：列表 + 新增/编辑/删除，编辑对话框按模式显隐字段 -->
+                    <TextBlock Style="{StaticResource GroupTitle}" Text="{loc:I18N settings.customCores.title}" />
+                    <TextBlock Style="{StaticResource TextBlock.Caption}" Text="{loc:I18N settings.customCores.hint}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding CustomCores.Cores}" Margin="0,0,0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource Brush.BgElevated}" CornerRadius="6" Padding="10,6" Margin="0,2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Protocol}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource TextBlock.Caption}" />
+                                        <TextBlock Text="{Binding Mode}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource TextBlock.Caption}" />
+                                        <TextBlock Text="★" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsProtocolDefault, Converter={StaticResource BoolToVis}}" />
+                                        <Button Content="✎" Margin="12,0,0,0" Padding="6,2" Command="{Binding DataContext.CustomCores.EditCoreCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                        <Button Content="🗑" Margin="4,0,0,0" Padding="6,2" Command="{Binding DataContext.CustomCores.DeleteCoreCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
+                        <Button Content="{loc:I18N settings.customCores.add}" Padding="10,4" Command="{Binding CustomCores.AddCoreCommand}" />
+                    </StackPanel>
+
                     <!-- 规则集区 -->
                     <TextBlock Style="{StaticResource GroupTitle}" Text="{loc:I18N external.group.ruleset}" />
                     <CheckBox Margin="0,0,0,10" Content="{loc:I18N settings.rulesets.builtinEnable}" IsChecked="{Binding UseBuiltInRuleSets}" />

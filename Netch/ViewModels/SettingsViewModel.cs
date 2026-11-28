@@ -54,6 +54,9 @@ public partial class SettingsViewModel : ObservableObject
         ExternalResourceScheduler.ResourceUpdatable += OnSchedulerUpdatable;
         ExternalResourceScheduler.ResourceUpdated += OnSchedulerUpdated;
 
+        // 自定义内核分区（阶段 9.5）
+        CustomCores = new CustomCoresViewModel();
+
         ReloadResourceRows();
 
         SyncAccentSwatches();
@@ -85,6 +88,9 @@ public partial class SettingsViewModel : ObservableObject
     private IEnumerable<ResourceRowViewModel> RowsByKey => KernelRows.Concat(RuleSetRows).Concat(DataRows);
 
     private readonly Dictionary<string, KernelChannelViewModel> KernelVms = new();
+
+    /// <summary>自定义内核分区 VM（阶段 9.5）</summary>
+    public CustomCoresViewModel CustomCores { get; }
 
     /// <summary>当前类目索引（左导航绑定；九面板按此显隐）</summary>
     [ObservableProperty]
