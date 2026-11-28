@@ -18,9 +18,10 @@ public static class MihomoConfig
     ///     基础配置：单节点 + mixed 入站（listener name 固定 "netch"，与 MihomoController.StartedKeywords
     ///     绑死，改名两边一起改）+ Clash API（连接观测/延迟/流量分账，实测 E4 兼容）
     /// </summary>
-    public static Dictionary<string, object?> Build(Server server, string upstream, string listen, ushort port, ushort clashApiPort)
+    public static Dictionary<string, object?> Build(Server server, string upstream, string listen, ushort port, ushort clashApiPort,
+        DnsConfig? dnsPolicy = null, ushort? dnsListenPort = null)
     {
-        return new Dictionary<string, object?>
+        var config = new Dictionary<string, object?>
         {
             ["log-level"] = "info",
             ["mode"] = "rule",
@@ -29,6 +30,120 @@ public static class MihomoConfig
             ["listeners"] = new[] { new { name = "netch", type = "mixed", listen, port = port.ToString(), udp = true } },
             ["proxies"] = new[] { BuildProxy(server, upstream) },
             ["rules"] = new[] { "MATCH,upstream" }
+        };
+        FillDns(config, dnsPolicy, dnsListenPort);
+        return config;
+    }
+
+    /// <summary>
+    ///     mihomo dns 段（阶段 5，P1 探针定案走 dns.listen 直转）。形态按方案 5.1 对照表，
+    ///     全部形态经 mihomo -t 实测通过（附录 B.1 #27/#71/#72/#85/#86）。
+    ///     FilterDNS 关闭时不生成 dns 段（三种内核都不接管的既有语义）
+    /// </summary>
+    public static void FillDns(Dictionary<string, object?> config, DnsConfig? policy, ushort? listenPort)
+    {
+        if (policy == null || listenPort == null)
+            return;
+
+        var china = policy.ChinaDns.Trim();
+        var remote = policy.RemoteDns.Trim();
+
+        // 国内上游限定 IP（与 sing-box 生成器同校验：域名形式无法直连引导）
+        if (!IPAddress.TryParse(china.Split(':')[0], out _))
+            throw new MessageException(I18N.TF("kernel.invalidDnsServer0", policy.ChinaDns));
+
+        var dns = new Dictionary<string, object?>
+        {
+            ["enable"] = true,
+            ["listen"] = $"127.0.0.1:{listenPort}",
+            ["ipv6"] = true,
+            ["enhanced-mode"] = "redir-host",
+            ["use-system-hosts"] = false,
+            ["use-hosts"] = false,
+            ["respect-rules"] = false
+        };
+
+        switch (policy.Policy)
+        {
+            case DnsPolicies.ProxyAll:
+            {
+                dns["nameserver"] = new[] { RemoteNameserver(remote, proxied: true) };
+                break;
+            }
+
+            case DnsPolicies.DirectAll:
+            {
+                dns["nameserver"] = new[] { $"udp://{china}" };
+                break;
+            }
+
+            case DnsPolicies.Custom when remote.StartsWith("udp://", StringComparison.OrdinalIgnoreCase):
+            {
+                // udp://ip:port 经节点（实测 #71/#85：nameserver 带 #组名 走代理组）
+                var endpoint = remote["udp://".Length..].Trim();
+                dns["nameserver"] = new[] { $"udp://{endpoint}#proxy" };
+                break;
+            }
+
+            default:
+            {
+                // Auto 与 Custom 的 DoH 形态：国内域名走国内直连（geosite-cn rule-set 分流），其余经节点 DoH
+                dns["nameserver"] = new[] { RemoteNameserver(remote, proxied: true) };
+                dns["default-nameserver"] = new[] { $"udp://{china}" };
+                dns["proxy-server-nameserver"] = new[] { $"udp://{china}" };
+                if (MihomoGeositeCnAvailable())
+                {
+                    dns["nameserver-policy"] = new Dictionary<string, object>
+                    {
+                        ["rule-set:geosite-cn"] = new[] { $"udp://{china}" }
+                    };
+                    config["rule-providers"] = new Dictionary<string, object>
+                    {
+                        ["geosite-cn"] = MrsRuleProvider("geosite-cn", "domain")
+                    };
+                }
+
+                break;
+            }
+        }
+
+        config["dns"] = dns;
+    }
+
+    /// <summary>远程上游 → mihomo nameserver 串：DoH 域名/IP 补 /dns-query；udp:// 前缀原样</summary>
+    private static string RemoteNameserver(string remote, bool proxied)
+    {
+        if (remote.StartsWith("udp://", StringComparison.OrdinalIgnoreCase))
+            return proxied ? $"{remote}#proxy" : remote;
+
+        // 与 sing-box 生成器同口径：默认 DoH 443
+        var host = remote.Split(':')[0];
+        var portPart = remote.Contains(':') ? $":{remote.Split(':')[1]}" : "";
+        return $"https://{host}{portPart}/dns-query{(proxied ? "#proxy" : "")}";
+    }
+
+    /// <summary>mihomo 侧 geosite-cn 是否可用：内置规则集总开关开 + 单条未禁用 + 随包快照在</summary>
+    public static bool MihomoGeositeCnAvailable()
+    {
+        var definition = BuiltInRuleSets.Find("geosite-cn");
+        if (definition?.MihomoInitialPath == null)
+            return false;
+
+        return File.Exists(Path.Combine(Global.NetchDir, "bin", definition.MihomoInitialPath));
+    }
+
+    /// <summary>mihomo rule-provider 定义（type: file 离线预置，P4 探针实测 13ms）</summary>
+    public static Dictionary<string, object> MrsRuleProvider(string tag, string behavior)
+    {
+        var definition = BuiltInRuleSets.Find(tag);
+        // path 相对 -d 目录（data\mihomo）；控制器启动前把 bin\rule-set 的 .mrs 拷过去，统一正斜杠
+        var relative = (definition?.MihomoInitialPath ?? $"rule-set\\{tag}.mrs").Replace('\\', '/');
+        return new Dictionary<string, object>
+        {
+            ["type"] = "file",
+            ["format"] = "mrs",
+            ["behavior"] = behavior,
+            ["path"] = relative
         };
     }
 
@@ -40,7 +155,7 @@ public static class MihomoConfig
     /// </summary>
     public static (Dictionary<string, object?> Config, IReadOnlyDictionary<string, Server> TagMap) BuildMulti(
         IReadOnlyList<Server> servers, Server primary, string listen, ushort port, ushort clashApiPort,
-        IReadOnlyDictionary<Server, string> resolved)
+        IReadOnlyDictionary<Server, string> resolved, DnsConfig? dnsPolicy = null, ushort? dnsListenPort = null)
     {
         var tagMap = new Dictionary<string, Server>();
         var proxies = new List<Dictionary<string, object?>>();
@@ -105,6 +220,7 @@ public static class MihomoConfig
                 : new object[] { selectGroup },
             ["rules"] = new[] { "MATCH,proxy" }
         };
+        FillDns(config, dnsPolicy, dnsListenPort);
 
         return (config, tagMap);
     }

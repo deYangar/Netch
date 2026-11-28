@@ -933,7 +933,10 @@
   <data name="env.yes" xml:space="preserve">
     <value>Yes</value>
   </data>
-  <data name="external.kernel.mihomo" xml:space="preserve">
+    <data name="external.error.badMrs" xml:space="preserve">
+    <value>Downloaded file is not a valid mihomo rule set (.mrs)</value>
+  </data>
+<data name="external.kernel.mihomo" xml:space="preserve">
     <value>mihomo</value>
   </data>
 <data name="home.addServerFormat" xml:space="preserve">

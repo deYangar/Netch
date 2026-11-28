@@ -279,6 +279,63 @@ catch (MessageException e)
     Check("mihomo -t group-multi", false, e.Message);
 }
 
+// ── DNS 数据面（阶段 5）：四策略形态断言 + mihomo -t（附录 B.1 #27/#71/#72/#85/#86 实测形态）──
+{
+    var dnsServer = new ShadowsocksServer { Hostname = "localhost", Port = 8388, EncryptMethod = "aes-256-gcm", Password = "pw" };
+    // Auto 策略依赖 geosite-cn 快照，Verifying 工作目录无 bin 快照时退化为纯远程形态（与内核侧行为一致）
+    foreach (var (policy, expect) in new (string, string)[]
+             {
+                 ("Auto", "nameserver-policy"),
+                 ("ProxyAll", "remote-only"),
+                 ("DirectAll", "china-only"),
+                 ("Custom", "custom-udp")
+             })
+    {
+        var dnsPolicy = new Netch.Models.DnsConfig
+        {
+            Policy = policy,
+            ChinaDns = "223.5.5.5",
+            RemoteDns = policy == "Custom" ? "udp://8.8.8.8:53" : "1.1.1.1"
+        };
+        var cfg = MihomoConfig.Build(dnsServer, "203.0.113.10", "127.0.0.1", 39105, 39106, dnsPolicy, 39531);
+        var dns = (Dictionary<string, object?>)cfg["dns"]!;
+        var nameservers = (string[])dns["nameserver"]!;
+
+        switch (expect)
+        {
+            case "nameserver-policy":
+                Check($"dns {policy} has policy", dns.ContainsKey("nameserver-policy") &&
+                    dns.ContainsKey("default-nameserver") && dns.ContainsKey("proxy-server-nameserver"),
+                    string.Join(",", nameservers));
+                break;
+            case "remote-only":
+                Check($"dns {policy} remote only", !dns.ContainsKey("nameserver-policy") &&
+                    nameservers.All(n => n.Contains("/dns-query") || n.Contains("#proxy")), string.Join(",", nameservers));
+                break;
+            case "china-only":
+                Check($"dns {policy} china only", !dns.ContainsKey("nameserver-policy") &&
+                    nameservers.All(n => n.StartsWith("udp://223.5.5.5")), string.Join(",", nameservers));
+                break;
+            case "custom-udp":
+                Check($"dns {policy} custom udp proxied", !dns.ContainsKey("nameserver-policy") &&
+                    nameservers.Single() == "udp://8.8.8.8:53#proxy", string.Join(",", nameservers));
+                break;
+        }
+
+        var json = Path.Combine(outDir, $"dns-{policy.ToLowerInvariant()}.json");
+        await File.WriteAllTextAsync(json, JsonSerializer.Serialize(cfg, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        }));
+        await CheckMihomo($"mihomo -t dns-{policy.ToLowerInvariant()}", json);
+    }
+
+    // FilterDNS 关闭：无 dns 段
+    var plainCfg = MihomoConfig.Build(dnsServer, "203.0.113.10", "127.0.0.1", 39105, 39106, null, null);
+    Check("dns off omits dns section", !plainCfg.ContainsKey("dns"));
+}
+
 // ── 批量测速形态（阶段 7 前置）：socks 入站 + users + IN-USER（实测 #26 形态）──
 try
 {

@@ -134,6 +134,12 @@
       <Link>bin\rule-set\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- mihomo 格式规则集快照（阶段 5/6）：DNS Auto 分流（nameserver-policy rule-set:geosite-cn）与
+         RULE-SET 规则用；启动前由 MihomoController 拷到 data\mihomo\rule-set\（mihomo 相对路径以 -d 为根） -->
+    <Content Include="..\Other\rule-sets\*.mrs">
+      <Link>bin\rule-set\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <!-- wintun.dll：sing-box tun 依赖（内核 WorkingDirectory=NetchDir\bin，sing-box 按自身同目录查找），

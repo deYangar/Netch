@@ -16,6 +16,12 @@ public static class BuiltInRuleSets
         /// <summary>相对 bin 目录（sing-box 工作目录）的初始快照路径</summary>
         public string InitialPath { get; init; } = "";
 
+        /// <summary>mihomo 格式（.mrs，Zstandard 帧）的下载直链；null = 无 mihomo 产物（阶段 5/6）</summary>
+        public string? MihomoUrl { get; init; }
+
+        /// <summary>相对 bin 目录的 mihomo 初始快照路径（与 .srs 同目录分发）</summary>
+        public string? MihomoInitialPath { get; init; }
+
         public string UpdateInterval { get; init; } = "1d";
     }
 
@@ -25,8 +31,22 @@ public static class BuiltInRuleSets
     // 2026-11-19 实测翻案：cdn.jsdelivr.net 直连 RST 污染换 fastly.jsdelivr.net（与外部资源页同源同步换）。
     public static readonly Definition[] All =
     {
-        new() { Tag = "geosite-cn", Url = "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs", InitialPath = @"rule-set\geosite-cn.srs" },
-        new() { Tag = "geoip-cn", Url = "https://fastly.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs", InitialPath = @"rule-set\geoip-cn.srs" }
+        // mihomo 直链按 P4 探针结论（2026-11-29）：meta-rules-dat meta 分支 raw 直链；
+        // release 的 latest 只有 BundleMRS.7z 整包不可分取
+        new()
+        {
+            Tag = "geosite-cn", Url = "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
+            InitialPath = @"rule-set\geosite-cn.srs",
+            MihomoUrl = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs",
+            MihomoInitialPath = @"rule-set\geosite-cn.mrs"
+        },
+        new()
+        {
+            Tag = "geoip-cn", Url = "https://fastly.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
+            InitialPath = @"rule-set\geoip-cn.srs",
+            MihomoUrl = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs",
+            MihomoInitialPath = @"rule-set\geoip-cn.mrs"
+        }
     };
 
     public static Definition? Find(string tag)

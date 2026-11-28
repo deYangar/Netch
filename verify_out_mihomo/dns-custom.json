@@ -1,0 +1,41 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "external-controller": "127.0.0.1:39106",
+  "listeners": [
+    {
+      "name": "netch",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "port": "39105",
+      "udp": true
+    }
+  ],
+  "proxies": [
+    {
+      "name": "upstream",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 8388,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw"
+    }
+  ],
+  "rules": [
+    "MATCH,upstream"
+  ],
+  "dns": {
+    "enable": true,
+    "listen": "127.0.0.1:39531",
+    "ipv6": true,
+    "enhanced-mode": "redir-host",
+    "use-system-hosts": false,
+    "use-hosts": false,
+    "respect-rules": false,
+    "nameserver": [
+      "udp://8.8.8.8:53#proxy"
+    ]
+  }
+}

@@ -60,7 +60,11 @@ public static class ExternalResourceService
             Url = "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
             FallbackUrl = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs",
             Caps = ExternalResourceCaps.CanDisable | ExternalResourceCaps.CanDelete | ExternalResourceCaps.CanUpdate | ExternalResourceCaps.CanAutoUpdate,
-            AutoUpdateDefault = true, MinBytes = 1024
+            AutoUpdateDefault = true, MinBytes = 1024,
+            ExtraFiles = new (string LocalPath, string Url)[]
+            {
+                (@"bin\rule-set\geosite-cn.mrs", "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs")
+            }
         },
         new()
         {
@@ -70,7 +74,11 @@ public static class ExternalResourceService
             Url = "https://fastly.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
             FallbackUrl = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
             Caps = ExternalResourceCaps.CanDisable | ExternalResourceCaps.CanDelete | ExternalResourceCaps.CanUpdate | ExternalResourceCaps.CanAutoUpdate,
-            AutoUpdateDefault = true, MinBytes = 1024
+            AutoUpdateDefault = true, MinBytes = 1024,
+            ExtraFiles = new (string LocalPath, string Url)[]
+            {
+                (@"bin\rule-set\geoip-cn.mrs", "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs")
+            }
         },
 
         // IP 归属地库（连接页归属地 + NAT 检测国家码消费；官方数据 v3 五段格式，
@@ -356,15 +364,40 @@ public static class ExternalResourceService
             }
 
             var viaMirror = usedUrl != resource.Url;
-            InstallFile(resource, tempFile);
-            await MutateStateAsync(resource, s =>
-            {
-                s.LastUpdateAt = DateTime.Now;
-                s.LastCheckAt = DateTime.Now;
-                s.LastETag = fingerprint;
-            });
 
-            return (ResourceUpdateOutcome.Updated, usedUrl, viaMirror);
+            // 附属文件（阶段 5/6 的 .mrs）：全部下载校验成功后才统一落盘——任一失败整体算失败，
+            // 主文件也不替换（方案 6.1「任一失败整体算失败」语义）
+            var extraTemps = new List<(string Target, string Temp)>();
+            try
+            {
+                foreach (var (localPath, url) in resource.ExtraFiles)
+                {
+                    var extraTarget = Path.Combine(Global.NetchDir, localPath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(extraTarget)!);
+                    var extraTemp = extraTarget + ".tmp";
+                    await WebUtil.DownloadFileAsync(WebUtil.CreateResourceRequest(url, timeout: 120_000), extraTemp, null, ct);
+                    ValidateMrs(extraTemp);
+                    extraTemps.Add((extraTarget, extraTemp));
+                }
+
+                InstallFile(resource, tempFile);
+                foreach (var (target, temp) in extraTemps)
+                    InstallFileAtomic(target, temp);
+
+                await MutateStateAsync(resource, s =>
+                {
+                    s.LastUpdateAt = DateTime.Now;
+                    s.LastCheckAt = DateTime.Now;
+                    s.LastETag = fingerprint;
+                });
+
+                return (ResourceUpdateOutcome.Updated, usedUrl, viaMirror);
+            }
+            finally
+            {
+                foreach (var (_, temp) in extraTemps)
+                    TryDelete(temp);
+            }
         }
         finally
         {
@@ -403,7 +436,11 @@ public static class ExternalResourceService
     /// <summary>原子替换：tmp 与 backup 都在目标同目录（File.Replace 同卷约束）；目标缺失时退化为 Move（首次安装）</summary>
     private static void InstallFile(ExternalResource resource, string tempFile)
     {
-        var target = Path.Combine(Global.NetchDir, resource.LocalPath);
+        InstallFileAtomic(Path.Combine(Global.NetchDir, resource.LocalPath), tempFile);
+    }
+
+    private static void InstallFileAtomic(string target, string tempFile)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
 
         if (!File.Exists(target))
@@ -415,6 +452,15 @@ public static class ExternalResourceService
         var backup = target + ".old";
         File.Replace(tempFile, target, backup);
         TryDelete(backup);
+    }
+
+    /// <summary>.mrs 魔数（P4 探针，2026-11-29）：Zstandard 帧头 28 b5 2f fd——挡误下载的 html/404 文本</summary>
+    private static void ValidateMrs(string filePath)
+    {
+        using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> header = stackalloc byte[4];
+        if (fs.Read(header) != 4 || header[0] != 0x28 || header[1] != 0xB5 || header[2] != 0x2F || header[3] != 0xFD)
+            throw new MessageException(I18N.T("external.error.badMrs"));
     }
 
     #endregion
