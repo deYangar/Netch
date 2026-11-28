@@ -66,10 +66,6 @@ public class VMessUtil : IServerUtil
         return V2rayUtils.GetVShareLink(s);
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

@@ -45,10 +45,6 @@ public class ShadowsocksRUtil : IServerUtil
                    $"{server.Hostname}:{server.Port}:{server.Protocol}:{server.EncryptMethod}:{server.OBFS}:{ShareLink.URLSafeBase64Encode(server.Password)}{paraStr}");
     }
 
-    public IServerController GetController()
-    {
-        return new ShadowsocksRController();
-    }
 
     /// <summary>
     ///     SSR链接解析器

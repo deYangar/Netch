@@ -38,10 +38,6 @@ public class Socks5Util : IServerUtil
                $"{(server.Auth() ? $"&user={server.Password}" : "")}";
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

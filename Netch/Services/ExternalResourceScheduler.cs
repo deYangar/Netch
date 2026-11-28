@@ -97,7 +97,7 @@ public static class ExternalResourceScheduler
             case ExternalResourceProviderKind.GitHubRelease:
             {
                 // 内核自动更新只提醒不自动换（协议兼容风险自己担不起；徽章驱动 + 日志）
-                var channel = resource.Key == "kernel.singbox" ? CoreUpdater.SingBox : CoreUpdater.Xray;
+                var channel = CoreUpdater.Channels[resource.Key];
                 var latest = await CoreUpdater.CheckUpdateAsync(channel);
                 await ExternalResourceService.MutateStateAsync(resource, s => s.LastCheckAt = DateTime.Now);
                 if (latest != null)

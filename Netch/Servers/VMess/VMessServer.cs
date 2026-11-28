@@ -1,4 +1,5 @@
 using Netch.Models;
+using Netch.Utils;
 
 namespace Netch.Servers;
 
@@ -100,6 +101,40 @@ public class VMessServer : Server
     public bool? UseMux { get; set; }
 
     public string? ServerName { get; set; } = string.Empty;
+
+    #region 规范化访问器（VLESS 继承）
+
+    public override string GetNetwork()
+    {
+        return TransferProtocol switch
+        {
+            "" or "tcp" or "raw" => "tcp",
+            "splithttp" => "xhttp",
+            _ => TransferProtocol.ToLowerInvariant()
+        };
+    }
+
+    public override string? GetSni()
+    {
+        return ServerName.ValueOrDefault();
+    }
+
+    public override string? GetRequestHost()
+    {
+        return Host.ValueOrDefault();
+    }
+
+    public override string GetTlsSecurity()
+    {
+        return TLSSecureType.ValueOrDefault() switch
+        {
+            "tls" => "tls",
+            "reality" => "reality",
+            _ => "none"
+        };
+    }
+
+    #endregion
 }
 
 public class VMessGlobal

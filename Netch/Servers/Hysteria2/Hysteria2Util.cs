@@ -57,10 +57,6 @@ public class Hysteria2Util : IServerUtil
         return $"hysteria2://{HttpUtility.UrlEncode(server.Password)}@{server.Hostname}:{server.Port}{queryString}#{HttpUtility.UrlEncode(server.Remark)}";
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

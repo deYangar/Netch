@@ -51,6 +51,52 @@ public abstract class Server : ICloneable
     [JsonPropertyOrder(int.MinValue)]
     public abstract string Type { get; }
 
+    #region 规范化访问器（内核调度与三核配置生成只读访问器，不直接读协议类字段）
+
+    /// <summary>传输层小写名；空/tcp/raw 归一为 tcp，splithttp 归一为 xhttp</summary>
+    public virtual string GetNetwork()
+    {
+        return "tcp";
+    }
+
+    /// <summary>TLS SNI；无显式 SNI 返回 null（生成器按内核约定回退节点地址）</summary>
+    public virtual string? GetSni()
+    {
+        return null;
+    }
+
+    /// <summary>TLS ALPN 列表；未配置返回 null</summary>
+    public virtual List<string>? GetAlpn()
+    {
+        return null;
+    }
+
+    /// <summary>节点级跳过证书校验；null = 跟随全局 V2RayConfig.AllowInsecure</summary>
+    public virtual bool? GetAllowInsecure()
+    {
+        return null;
+    }
+
+    /// <summary>V2Ray 流控（如 xtls-rprx-vision）；未配置返回 null</summary>
+    public virtual string? GetFlow()
+    {
+        return null;
+    }
+
+    /// <summary>传输层伪装域名（ws/h2/grpc 的 Host 头）；未配置返回 null</summary>
+    public virtual string? GetRequestHost()
+    {
+        return null;
+    }
+
+    /// <summary>底层传输安全：none / tls / reality</summary>
+    public virtual string GetTlsSecurity()
+    {
+        return "none";
+    }
+
+    #endregion
+
     public object Clone()
     {
         return MemberwiseClone();

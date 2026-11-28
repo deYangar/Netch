@@ -56,37 +56,52 @@ public class NFController : IModeController
         // M3-1 Step B: 转发泵选择（IOCP 默认；legacy 为运行期回退，不必重新编译）
         Dial(NameList.AIO_PUMP, Global.Settings.Redirector.UseLegacyPump ? "legacy" : "iocp");
 
-        var isSingbox = MainController.ServerController is SingboxController;
-        if (isSingbox)
+        var dnsTakeover = (MainController.ServerController as IDnsTakeoverProvider)?.DnsTakeover ?? DnsTakeover.None;
+        switch (dnsTakeover)
         {
-            // sing-box 内核：DNS 统一经 SOCKS 通道发原始查询目标，由内核 hijack-dns + dns 模块分流；
-            // DNSHost/DNSProxy 用户设置在此内核下不再参与（避免与内核 dns 策略打架）
-            MainController.DnsNotTakenOver = false;
-            Dial(NameList.AIO_DNSPROX, true);
-            Dial(NameList.AIO_DNSKEEP, true);
-        }
-        else
-        {
-            // 非 sing-box 内核（Xray 兜底等）不接管 DNS：走 Redirector 用户设置直转。
-            // 默认配置下这意味着「国内分流 + 远程 DoH 经节点」退回明文直转（#889 治本成果失效），
-            // 先显式标记到内核指示器，不静默（D2 显式化，2026-11-29）
-            MainController.DnsNotTakenOver = true;
-            Log.Warning("Kernel {Kernel} does not take over DNS; Redirector forwards plain DNS to user-configured upstream", MainController.ServerController?.Name);
-
-            Dial(NameList.AIO_DNSPROX, _mode.DNSProxy ?? _rdrConfig.DNSProxy);
-            Dial(NameList.AIO_DNSKEEP, false);
-            if (_mode.FilterDNS ?? _rdrConfig.FilterDNS)
+            case DnsTakeover.ViaSocks:
             {
-                var dnsStr = _mode.FilterDNS != null ? _mode.DNSHost : _rdrConfig.DNSHost;
+                // sing-box 内核：DNS 统一经 SOCKS 通道发原始查询目标，由内核 hijack-dns + dns 模块分流；
+                // DNSHost/DNSProxy 用户设置在此内核下不再参与（避免与内核 dns 策略打架）
+                MainController.DnsNotTakenOver = false;
+                Dial(NameList.AIO_DNSPROX, true);
+                Dial(NameList.AIO_DNSKEEP, true);
+                break;
+            }
 
-                dnsStr = dnsStr.ValueOrDefault() ?? $"{Constants.DefaultPrimaryDNS}:53";
+            case DnsTakeover.ViaListener:
+            {
+                // mihomo 内核（阶段 5 起）：查询直转内核 dns.listen（P1 探针定案：SOCKS UDP:53 不被劫持，
+                // 直发 dns.listen 是唯一通路）；本阶段留空，先按 None 处理
+                MainController.DnsNotTakenOver = true;
+                goto default;
+            }
 
-                var dns = IPEndPoint.Parse(dnsStr);
-                if (dns.Port == 0)
-                    dns.Port = 53;
+            default:
+            {
+                // 内核不接管 DNS：走 Redirector 用户设置直转。
+                // 默认配置下这意味着「国内分流 + 远程 DoH 经节点」退回明文直转（#889 治本成果失效），
+                // 先显式标记到内核指示器，不静默（D2 显式化，2026-11-29）
+                MainController.DnsNotTakenOver = true;
+                Log.Warning("Kernel {Kernel} does not take over DNS; Redirector forwards plain DNS to user-configured upstream", MainController.ServerController?.Name);
 
-                Dial(NameList.AIO_DNSHOST, dns.Address.ToString());
-                Dial(NameList.AIO_DNSPORT, dns.Port.ToString());
+                Dial(NameList.AIO_DNSPROX, _mode.DNSProxy ?? _rdrConfig.DNSProxy);
+                Dial(NameList.AIO_DNSKEEP, false);
+                if (_mode.FilterDNS ?? _rdrConfig.FilterDNS)
+                {
+                    var dnsStr = _mode.FilterDNS != null ? _mode.DNSHost : _rdrConfig.DNSHost;
+
+                    dnsStr = dnsStr.ValueOrDefault() ?? $"{Constants.DefaultPrimaryDNS}:53";
+
+                    var dns = IPEndPoint.Parse(dnsStr);
+                    if (dns.Port == 0)
+                        dns.Port = 53;
+
+                    Dial(NameList.AIO_DNSHOST, dns.Address.ToString());
+                    Dial(NameList.AIO_DNSPORT, dns.Port.ToString());
+                }
+
+                break;
             }
         }
 

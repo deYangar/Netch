@@ -34,10 +34,6 @@ public class VLESSUtil : IServerUtil
         return V2rayUtils.GetVShareLink(s, "vless");
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

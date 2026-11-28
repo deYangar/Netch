@@ -38,10 +38,6 @@ public class WireGuardUtil : IServerUtil
         return V2rayUtils.GetVShareLink(s, "wireguard");
     }
 
-    public IServerController GetController()
-    {
-        return new SingboxController();
-    }
 
     public IEnumerable<Server> ParseUri(string text)
     {

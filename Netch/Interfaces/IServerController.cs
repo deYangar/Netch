@@ -5,6 +5,9 @@ namespace Netch.Interfaces;
 
 public interface IServerController : IController
 {
+    /// <summary>内核归属（调度决策经 CoreSelector；CoreUpdater.IsRunningChannel 按此比较）</summary>
+    CoreKind Kind { get; }
+
     public ushort? Socks5LocalPort { get; set; }
 
     public string? LocalAddress { get; set; }
