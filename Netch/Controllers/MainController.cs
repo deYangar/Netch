@@ -31,6 +31,9 @@ public static class MainController
     /// </summary>
     public static bool DnsNotTakenOver { get; set; }
 
+    /// <summary>当前会话的调度决策（S7：ReasonKey 非默认时内核指示器显示原因；停止后置 null）</summary>
+    public static CoreDecision? CurrentDecision { get; set; }
+
     private static readonly AsyncSemaphore Lock = new(1);
 
     public static async Task StartAsync(Server server, Mode mode)
@@ -200,6 +203,8 @@ public static class MainController
 
         ServerController = null;
         ModeController = null;
+        CurrentDecision = null;
+        DnsNotTakenOver = false;
     }
 
     private static async Task StopOneAsync(IController? controller)
@@ -334,7 +339,9 @@ public static class MainController
     /// </summary>
     public static IServerController CreateServerController(Server server)
     {
-        return CoreSelector.CreateController(CoreSelector.Decide(server, Mode));
+        var decision = CoreSelector.Decide(server, Mode);
+        CurrentDecision = decision;
+        return CoreSelector.CreateController(decision);
     }
 
     /// <summary>

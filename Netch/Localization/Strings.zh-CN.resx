@@ -797,6 +797,9 @@
   <data name="core.fallback.tunNeedsSingbox" xml:space="preserve">
     <value>TUN 模式仅支持 sing-box</value>
   </data>
+  <data name="core.fallback.unsupportedRules" xml:space="preserve">
+    <value>该模式含嗅探协议维度或远程 .srs 规则集（由 sing-box 承接）</value>
+  </data>
 <data name="env.actionOpenDirectory" xml:space="preserve">
     <value>打开目录</value>
   </data>
@@ -1243,7 +1246,10 @@
   <data name="mihomo.nodeTypeNotSupported0" xml:space="preserve">
     <value>mihomo 不支持节点类型 {0}。</value>
   </data>
-  <data name="mihomo.realityNotPreservable" xml:space="preserve">
+    <data name="mihomo.protocolDimensionNotSupported" xml:space="preserve">
+    <value>mihomo 不支持按嗅探协议路由；该模式将路由到 sing-box</value>
+  </data>
+<data name="mihomo.realityNotPreservable" xml:space="preserve">
     <value>mihomo 无法保真该 REALITY 配置</value>
   </data>
   <data name="mihomo.seeLog0" xml:space="preserve">

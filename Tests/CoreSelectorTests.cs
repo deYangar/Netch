@@ -196,13 +196,23 @@ public class CoreSelectorTests
     }
 
     [TestMethod]
-    public void ProcessMode_WithRules_RoutesMihomoBackToSingbox()
+    public void ProcessMode_WithPlainRules_KeepsMihomo()
     {
-        // 阶段 6 前：needs.Rules 的 mihomo 回落 sing-box
+        // 阶段 6 收口：普通规则 mihomo 已承接（规则翻译），不再回落
         var mode = new Redirector { FilterDNS = false, Rules = new List<RouteRule> { new() { DomainSuffix = new List<string> { "example.com" } } } };
         var decision = CoreSelector.Decide(new ShadowsocksServer(), mode);
+        Assert.AreEqual(CoreKind.Mihomo, decision.Kind);
+        Assert.AreEqual("", decision.ReasonKey);
+    }
+
+    [TestMethod]
+    public void ProcessMode_WithProtocolDimension_RoutesBackToSingbox()
+    {
+        // 永久回落条件：嗅探协议维度（E5）
+        var mode = new Redirector { FilterDNS = false, Rules = new List<RouteRule> { new() { Protocol = new List<string> { "tls" }, Action = RouteRuleAction.Direct } } };
+        var decision = CoreSelector.Decide(new ShadowsocksServer(), mode);
         Assert.AreEqual(CoreKind.Singbox, decision.Kind);
-        Assert.AreEqual("core.fallback.needDataPlane", decision.ReasonKey);
+        Assert.AreEqual("core.fallback.unsupportedRules", decision.ReasonKey);
     }
 
     [TestMethod]

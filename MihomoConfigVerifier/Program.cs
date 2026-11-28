@@ -7,6 +7,7 @@ using System.Text.Json;
 using Netch;
 using Netch.Controllers;
 using Netch.Models;
+using Netch.Models.Modes;
 using Netch.Servers;
 using Netch.Servers.Mihomo;
 
@@ -334,6 +335,62 @@ catch (MessageException e)
     // FilterDNS 关闭：无 dns 段
     var plainCfg = MihomoConfig.Build(dnsServer, "203.0.113.10", "127.0.0.1", 39105, 39106, null, null);
     Check("dns off omits dns section", !plainCfg.ContainsKey("dns"));
+}
+
+// ── 路由规则（阶段 6）：每维度一条 + 多维度 AND + 三动作 + Protocol 抛错（方案 6.3）──
+try
+{
+    var ruleServer = new ShadowsocksServer { Hostname = "localhost", Port = 8388, EncryptMethod = "aes-256-gcm", Password = "pw" };
+    var rules = new List<RouteRule>
+    {
+        new() { DomainSuffix = new List<string> { "cn", "com.cn" }, Action = RouteRuleAction.Direct },
+        new() { Domain = new List<string> { "example.org" }, Action = RouteRuleAction.Proxy },
+        new() { DomainKeyword = new List<string> { "google" }, Action = RouteRuleAction.Proxy },
+        new() { DomainRegex = new List<string> { @"^ads\." }, Action = RouteRuleAction.Block },
+        new() { IpCidr = new List<string> { "10.0.0.0/8", "fd00::/8" }, Action = RouteRuleAction.Direct },
+        new() { Port = new List<string> { "443", "1000:2000" }, Action = RouteRuleAction.Proxy },
+        new() { DomainSuffix = new List<string> { "steamcontent.com" }, Port = new List<string> { "443" }, Action = RouteRuleAction.Direct },
+        new() { RuleSet = new List<string> { "geosite-cn", "geoip-cn" }, Action = RouteRuleAction.Direct }
+    };
+    var ruleCfg = MihomoConfig.Build(ruleServer, "203.0.113.10", "127.0.0.1", 39107, 39108, null, null, rules);
+    Check("rules geosite provider generated", ((Dictionary<string, object>)ruleCfg["rule-providers"]!).ContainsKey("geosite-cn"));
+    Check("rules sniffer generated", ruleCfg.ContainsKey("sniffer"));
+    Check("rules match tail", ((string[])ruleCfg["rules"]!).Last() == "MATCH,upstream"); // 单节点形态 target=upstream
+    var ruleJson = Path.Combine(outDir, "rules-full.json");
+    await File.WriteAllTextAsync(ruleJson, JsonSerializer.Serialize(ruleCfg, new JsonSerializerOptions
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    }));
+    // geosite/geoip 的 .mrs 快照：从仓库 Other/rule-sets 拷进校验目录（file provider 相对 -d）
+    var homeRuleSet = Path.Combine(outDir, "home", "rule-set");
+    Directory.CreateDirectory(homeRuleSet);
+    foreach (var mrs in new[] { "geosite-cn.mrs", "geoip-cn.mrs" })
+    {
+        var src = Path.Combine(Environment.CurrentDirectory, "..", "Other", "rule-sets", mrs);
+        if (File.Exists(src))
+            File.Copy(src, Path.Combine(homeRuleSet, mrs), true);
+    }
+
+    await CheckMihomo("mihomo -t rules-full", ruleJson);
+
+    // Protocol 维度：翻译器抛（E5 防御）
+    try
+    {
+        MihomoRuleTranslator.Translate(new List<RouteRule>
+        {
+            new() { Protocol = new List<string> { "tls" }, Action = RouteRuleAction.Direct }
+        });
+        Check("reject protocol dimension", false, "no exception");
+    }
+    catch (MessageException)
+    {
+        Check("reject protocol dimension", true);
+    }
+}
+catch (MessageException e)
+{
+    Check("rules-full", false, e.Message);
 }
 
 // ── 批量测速形态（阶段 7 前置）：socks 入站 + users + IN-USER（实测 #26 形态）──

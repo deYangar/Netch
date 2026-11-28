@@ -1,0 +1,75 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "external-controller": "127.0.0.1:39108",
+  "listeners": [
+    {
+      "name": "netch",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "port": "39107",
+      "udp": true
+    }
+  ],
+  "proxies": [
+    {
+      "name": "upstream",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 8388,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw"
+    }
+  ],
+  "rules": [
+    "AND,((DOMAIN-SUFFIX,cn),(DOMAIN-SUFFIX,com.cn)),DIRECT",
+    "DOMAIN,example.org,upstream",
+    "DOMAIN-KEYWORD,google,upstream",
+    "DOMAIN-REGEX,^ads\\.,REJECT",
+    "AND,((IP-CIDR,10.0.0.0/8,no-resolve),(IP-CIDR6,fd00::/8,no-resolve)),DIRECT",
+    "AND,((DST-PORT,443),(DST-PORT,1000-2000)),upstream",
+    "AND,((DOMAIN-SUFFIX,steamcontent.com),(DST-PORT,443)),DIRECT",
+    "AND,((RULE-SET,geosite-cn),(RULE-SET,geoip-cn)),DIRECT",
+    "MATCH,upstream"
+  ],
+  "sniffer": {
+    "enable": true,
+    "sniff": {
+      "TLS": {
+        "ports": [
+          443,
+          8443
+        ]
+      },
+      "HTTP": {
+        "ports": [
+          80,
+          "8080-8880"
+        ],
+        "overrideDestination": false
+      },
+      "QUIC": {
+        "ports": [
+          443,
+          8443
+        ]
+      }
+    }
+  },
+  "rule-providers": {
+    "geosite-cn": {
+      "type": "file",
+      "format": "mrs",
+      "behavior": "domain",
+      "path": "rule-set/geosite-cn.mrs"
+    },
+    "geoip-cn": {
+      "type": "file",
+      "format": "mrs",
+      "behavior": "ipcidr",
+      "path": "rule-set/geoip-cn.mrs"
+    }
+  }
+}

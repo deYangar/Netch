@@ -7,6 +7,8 @@ using Netch.Controllers;
 using Netch.Interfaces;
 using Netch.Localization;
 using Netch.Models;
+using Netch.Models;
+using Netch.Models.Modes;
 using Netch.Models.Modes.ProcessMode;
 using Netch.Utils;
 
@@ -70,6 +72,17 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
         var dnsEnabled = Mode?.FilterDNS ?? Global.Settings.Redirector.FilterDNS;
         DnsListenPort = dnsEnabled ? PortHelper.GetAvailablePort(PortType.TCP) : null;
 
+        // 路由规则（阶段 6）：与 sing-box 侧同管线（校验 → Local 展开 → 再校验）
+        List<RouteRule>? rules = null;
+        if (Mode?.Rules is { Count: > 0 } modeRules)
+        {
+            foreach (var rule in modeRules)
+                RouteRuleValidator.Validate(rule);
+            rules = LocalRuleSetExpand.Expand(modeRules);
+            foreach (var rule in rules)
+                RouteRuleValidator.Validate(rule);
+        }
+
         Dictionary<string, object?> config;
         var upstream = await s.AutoResolveHostnameAsync();
         if (s.IsInGroup())
@@ -90,13 +103,13 @@ public sealed class MihomoController : Guard, IServerController, IClashApiProvid
             }
 
             (config, var map) = MihomoConfig.BuildMulti(members, s, address, port, ClashApiPort.Value, resolved,
-                dnsEnabled ? Global.Settings.DNS : null, DnsListenPort);
+                dnsEnabled ? Global.Settings.DNS : null, DnsListenPort, rules);
             OutboundTagMap = map;
         }
         else
         {
             config = MihomoConfig.Build(s, upstream, address, port, ClashApiPort.Value,
-                dnsEnabled ? Global.Settings.DNS : null, DnsListenPort);
+                dnsEnabled ? Global.Settings.DNS : null, DnsListenPort, rules);
             OutboundTagMap = new Dictionary<string, Server> { ["upstream"] = s };
         }
 
