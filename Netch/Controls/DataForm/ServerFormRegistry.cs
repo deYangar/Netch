@@ -20,6 +20,15 @@ public static class ServerFormRegistry
 
     public static IReadOnlyDictionary<string, ServerFormDefinition> All { get; } = new Dictionary<string, ServerFormDefinition>
     {
+        ["ExternalCli"] = Def<ExternalCliServer>("ExternalCli", s =>
+        [
+            ..Common(s),
+            F.Text("externalCli.executable", x => ((ExternalCliServer)x).ProtoExtra.CliExecutable, (x, v) => ((ExternalCliServer)x).ProtoExtra.CliExecutable = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Text("externalCli.arguments", x => ((ExternalCliServer)x).ProtoExtra.CliArguments, (x, v) => ((ExternalCliServer)x).ProtoExtra.CliArguments = v as string ?? ""),
+            F.Text("externalCli.cliPort", x => ((ExternalCliServer)x).CliPort, (x, v) => ((ExternalCliServer)x).CliPort = v as ushort? ?? 1080),
+        ]),
+
         ["SS"] = Def<ShadowsocksServer>("Shadowsocks", s =>
         [
             ..Common(s),

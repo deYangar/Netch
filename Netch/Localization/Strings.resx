@@ -1535,7 +1535,16 @@
   <data name="serverForm.error.required" xml:space="preserve">
     <value>Required</value>
   </data>
-  <data name="serverForm.hostname" xml:space="preserve">
+      <data name="serverForm.externalCli.arguments" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="serverForm.externalCli.cliPort" xml:space="preserve">
+    <value>Local SOCKS5 port</value>
+  </data>
+<data name="serverForm.externalCli.executable" xml:space="preserve">
+    <value>Executable path</value>
+  </data>
+<data name="serverForm.hostname" xml:space="preserve">
     <value>Address</value>
   </data>
               <data name="serverForm.http.allowInsecure" xml:space="preserve">
@@ -1895,7 +1904,55 @@
   <data name="settings.checkingKernelUpdates" xml:space="preserve">
     <value>Checking for kernel updates</value>
   </data>
-  <data name="settings.dns.china" xml:space="preserve">
+        <data name="settings.customCores.add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+      <data name="settings.customCores.argumentsTemplate" xml:space="preserve">
+    <value>Arguments template</value>
+  </data>
+  <data name="settings.customCores.configTemplate" xml:space="preserve">
+    <value>Config template</value>
+  </data>
+<data name="settings.customCores.delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+<data name="settings.customCores.edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+    <data name="settings.customCores.empty" xml:space="preserve">
+    <value>No custom cores configured</value>
+  </data>
+<data name="settings.customCores.executable" xml:space="preserve">
+    <value>Executable path</value>
+  </data>
+  <data name="settings.customCores.fileExtension" xml:space="preserve">
+    <value>Config file extension</value>
+  </data>
+<data name="settings.customCores.hint" xml:space="preserve">
+    <value>Bind your own kernel binary per protocol. Config modes reuse this app's config generators; CLI-arguments mode renders your template.</value>
+  </data>
+        <data name="settings.customCores.insertPlaceholder" xml:space="preserve">
+    <value>Insert placeholder</value>
+  </data>
+<data name="settings.customCores.isDefault" xml:space="preserve">
+    <value>Default for this protocol</value>
+  </data>
+<data name="settings.customCores.mode" xml:space="preserve">
+    <value>Start mode</value>
+  </data>
+<data name="settings.customCores.name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="settings.customCores.protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="settings.customCores.saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+<data name="settings.customCores.title" xml:space="preserve">
+    <value>Custom cores</value>
+  </data>
+<data name="settings.dns.china" xml:space="preserve">
     <value>China DNS (IP[:port])</value>
   </data>
   <data name="settings.dns.hint" xml:space="preserve">
