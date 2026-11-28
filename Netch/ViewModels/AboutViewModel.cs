@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Netch.Controllers;
@@ -59,5 +61,26 @@ public partial class AboutViewModel : ObservableObject
     private Task DownloadAsync()
     {
         return App.CurrentMain != null ? App.CurrentMain.NewVersionCommand.ExecuteAsync(null) : Task.CompletedTask;
+    }
+
+    /// <summary>导出诊断信息（阶段 2）：环境体检报告写到 data\diagnostics.txt 并打开所在目录</summary>
+    [RelayCommand]
+    private void ExportDiagnostics()
+    {
+        var path = Path.Combine(Global.NetchDir, "data", "diagnostics.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var report = Global.LastEnvironmentReport ?? Netch.Services.EnvironmentChecker.Inspect();
+        File.WriteAllText(path, EnvironmentCheckerDiagnosticText(report), Encoding.UTF8);
+        Utils.Utils.Open(Path.GetDirectoryName(path)!);
+    }
+
+    private static string EnvironmentCheckerDiagnosticText(Netch.Services.EnvironmentReport report)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"{UpdateChecker.Name} {UpdateChecker.Version}");
+        sb.AppendLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine();
+        sb.Append(Netch.Services.EnvironmentChecker.FormatDiagnostics(report));
+        return sb.ToString();
     }
 }

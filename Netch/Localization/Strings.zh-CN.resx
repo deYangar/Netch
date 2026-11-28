@@ -29,7 +29,10 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="about.faq" xml:space="preserve">
+    <data name="about.exportDiagnostics" xml:space="preserve">
+    <value>导出诊断信息</value>
+  </data>
+<data name="about.faq" xml:space="preserve">
     <value>常见问题</value>
   </data>
   <data name="about.licenseBody" xml:space="preserve">
@@ -785,7 +788,142 @@
   <data name="controller.youCanDownloadSettingsKernel" xml:space="preserve">
     <value>可在设置「内核」页下载，或将官方内核可执行文件自行放入 bin 目录</value>
   </data>
-  <data name="home.addServerFormat" xml:space="preserve">
+      <data name="env.actionOpenDirectory" xml:space="preserve">
+    <value>打开目录</value>
+  </data>
+  <data name="env.actionOpenServices" xml:space="preserve">
+    <value>打开服务</value>
+  </data>
+  <data name="env.actionOpenUrl" xml:space="preserve">
+    <value>打开页面</value>
+  </data>
+<data name="env.arm64Detail" xml:space="preserve">
+    <value>进程模式依赖的 x64 驱动无法在 ARM64 仿真下加载</value>
+  </data>
+  <data name="env.arm64Unsupported" xml:space="preserve">
+    <value>ARM64 Windows 不支持 x64 内核驱动</value>
+  </data>
+  <data name="env.bfeStopped" xml:space="preserve">
+    <value>基础筛选引擎（BFE）服务未运行</value>
+  </data>
+  <data name="env.bfeStoppedDetail" xml:space="preserve">
+    <value>进程模式需要 Windows BFE 服务处于运行状态</value>
+  </data>
+  <data name="env.complete" xml:space="preserve">
+    <value>齐全</value>
+  </data>
+    <data name="env.coreFilesMissing" xml:space="preserve">
+    <value>内核文件缺失</value>
+  </data>
+<data name="env.diagAdmin" xml:space="preserve">
+    <value>管理员权限</value>
+  </data>
+  <data name="env.diagArm64" xml:space="preserve">
+    <value>ARM64 仿真</value>
+  </data>
+  <data name="env.diagBfe" xml:space="preserve">
+    <value>BFE 服务</value>
+  </data>
+  <data name="env.diagCoreFiles" xml:space="preserve">
+    <value>内核文件</value>
+  </data>
+  <data name="env.diagNpcap" xml:space="preserve">
+    <value>Npcap</value>
+  </data>
+  <data name="env.diagOs" xml:space="preserve">
+    <value>Windows 版本</value>
+  </data>
+  <data name="env.diagProcessFiles" xml:space="preserve">
+    <value>进程模式文件</value>
+  </data>
+  <data name="env.diagShareFiles" xml:space="preserve">
+    <value>共享模式文件</value>
+  </data>
+  <data name="env.diagTunFiles" xml:space="preserve">
+    <value>TUN 模式文件</value>
+  </data>
+  <data name="env.diagVcRedist" xml:space="preserve">
+    <value>VC++ 2015-2022（x64）</value>
+  </data>
+  <data name="env.elevationDetail" xml:space="preserve">
+    <value>进程模式需要以管理员身份运行 Netch</value>
+  </data>
+  <data name="env.elevationRequired" xml:space="preserve">
+    <value>需要管理员权限</value>
+  </data>
+  <data name="env.filesMissing0" xml:space="preserve">
+    <value>缺失：{0}。请恢复完整发行包或在设置页重新下载内核，并检查杀毒软件隔离区</value>
+  </data>
+  <data name="env.installed" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="env.issueTitle0" xml:space="preserve">
+    <value>依赖预检未通过（{0}）</value>
+  </data>
+  <data name="env.missing0" xml:space="preserve">
+    <value>缺失 {0}</value>
+  </data>
+  <data name="env.no" xml:space="preserve">
+    <value>否</value>
+  </data>
+    <data name="env.notInstalled" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+<data name="env.npcapCompat" xml:space="preserve">
+    <value>Npcap WinPcap 兼容模式未开启</value>
+  </data>
+  <data name="env.npcapCompatDetail" xml:space="preserve">
+    <value>已安装 Npcap，但未开启 WinPcap API 兼容模式。重新安装 Npcap 并勾选兼容选项</value>
+  </data>
+  <data name="env.npcapMissing" xml:space="preserve">
+    <value>未安装 Npcap</value>
+  </data>
+  <data name="env.npcapMissingDetail" xml:space="preserve">
+    <value>共享模式需要 Npcap。安装时请勾选「以 WinPcap API 兼容模式安装 Npcap」</value>
+  </data>
+  <data name="env.npcapReady" xml:space="preserve">
+    <value>WinPcap 兼容</value>
+  </data>
+  <data name="env.processFilesMissing" xml:space="preserve">
+    <value>进程模式文件缺失</value>
+  </data>
+  <data name="env.running" xml:space="preserve">
+    <value>运行中</value>
+  </data>
+  <data name="env.scopeCore" xml:space="preserve">
+    <value>内核组件</value>
+  </data>
+  <data name="env.scopeProcessMode" xml:space="preserve">
+    <value>进程模式</value>
+  </data>
+  <data name="env.scopeShareMode" xml:space="preserve">
+    <value>共享模式</value>
+  </data>
+  <data name="env.scopeTunMode" xml:space="preserve">
+    <value>TUN 模式</value>
+  </data>
+  <data name="env.shareFilesMissing" xml:space="preserve">
+    <value>共享模式文件缺失</value>
+  </data>
+  <data name="env.stopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="env.tunFilesMissing" xml:space="preserve">
+    <value>TUN 模式文件缺失</value>
+  </data>
+  <data name="env.unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="env.vcredistDetail" xml:space="preserve">
+    <value>pcap2socks.exe 需要 Microsoft Visual C++ 2015-2022 运行库（x64）的 VCRUNTIME140.dll</value>
+  </data>
+  <data name="env.vcredistMissing" xml:space="preserve">
+    <value>缺少 Visual C++ 2015-2022 运行库（x64）</value>
+  </data>
+  <data name="env.yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+<data name="home.addServerFormat" xml:space="preserve">
     <value>添加 [{0}] 服务器</value>
   </data>
   <data name="home.deleteMode0" xml:space="preserve">

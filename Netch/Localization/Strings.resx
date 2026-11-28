@@ -29,7 +29,10 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="about.faq" xml:space="preserve">
+    <data name="about.exportDiagnostics" xml:space="preserve">
+    <value>Export diagnostics</value>
+  </data>
+<data name="about.faq" xml:space="preserve">
     <value>FAQ</value>
   </data>
   <data name="about.licenseBody" xml:space="preserve">
@@ -786,7 +789,142 @@
   <data name="controller.youCanDownloadSettingsKernel" xml:space="preserve">
     <value>You can download it on the settings Kernel page, or place the official kernel executable in the bin directory yourself</value>
   </data>
-  <data name="home.addServerFormat" xml:space="preserve">
+      <data name="env.actionOpenDirectory" xml:space="preserve">
+    <value>Open directory</value>
+  </data>
+  <data name="env.actionOpenServices" xml:space="preserve">
+    <value>Open Services</value>
+  </data>
+  <data name="env.actionOpenUrl" xml:space="preserve">
+    <value>Open page</value>
+  </data>
+<data name="env.arm64Detail" xml:space="preserve">
+    <value>Process mode relies on x64 drivers that cannot load under ARM64 emulation</value>
+  </data>
+  <data name="env.arm64Unsupported" xml:space="preserve">
+    <value>x64 kernel drivers are not supported on ARM64 Windows</value>
+  </data>
+  <data name="env.bfeStopped" xml:space="preserve">
+    <value>Base Filtering Engine (BFE) service is stopped</value>
+  </data>
+  <data name="env.bfeStoppedDetail" xml:space="preserve">
+    <value>Process mode requires the Windows BFE service to be running</value>
+  </data>
+  <data name="env.complete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+    <data name="env.coreFilesMissing" xml:space="preserve">
+    <value>Missing core binary files</value>
+  </data>
+<data name="env.diagAdmin" xml:space="preserve">
+    <value>Administrator privileges</value>
+  </data>
+  <data name="env.diagArm64" xml:space="preserve">
+    <value>ARM64 emulation</value>
+  </data>
+  <data name="env.diagBfe" xml:space="preserve">
+    <value>BFE service</value>
+  </data>
+  <data name="env.diagCoreFiles" xml:space="preserve">
+    <value>Core files</value>
+  </data>
+  <data name="env.diagNpcap" xml:space="preserve">
+    <value>Npcap</value>
+  </data>
+  <data name="env.diagOs" xml:space="preserve">
+    <value>Windows build</value>
+  </data>
+  <data name="env.diagProcessFiles" xml:space="preserve">
+    <value>Process mode files</value>
+  </data>
+  <data name="env.diagShareFiles" xml:space="preserve">
+    <value>Share mode files</value>
+  </data>
+  <data name="env.diagTunFiles" xml:space="preserve">
+    <value>TUN mode files</value>
+  </data>
+  <data name="env.diagVcRedist" xml:space="preserve">
+    <value>VC++ 2015-2022 (x64)</value>
+  </data>
+  <data name="env.elevationDetail" xml:space="preserve">
+    <value>Process mode requires Netch to run as administrator</value>
+  </data>
+  <data name="env.elevationRequired" xml:space="preserve">
+    <value>Administrator privileges required</value>
+  </data>
+  <data name="env.filesMissing0" xml:space="preserve">
+    <value>Missing: {0}. Restore the full release archive or re-download kernels on the settings page, and check antivirus quarantine.</value>
+  </data>
+  <data name="env.installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="env.issueTitle0" xml:space="preserve">
+    <value>Dependency check failed ({0})</value>
+  </data>
+  <data name="env.missing0" xml:space="preserve">
+    <value>Missing {0}</value>
+  </data>
+  <data name="env.no" xml:space="preserve">
+    <value>No</value>
+  </data>
+    <data name="env.notInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+<data name="env.npcapCompat" xml:space="preserve">
+    <value>Npcap WinPcap compatibility mode is disabled</value>
+  </data>
+  <data name="env.npcapCompatDetail" xml:space="preserve">
+    <value>Npcap is installed, but WinPcap API-compatible mode is not enabled. Reinstall Npcap with the compatibility option checked.</value>
+  </data>
+  <data name="env.npcapMissing" xml:space="preserve">
+    <value>Npcap is not installed</value>
+  </data>
+  <data name="env.npcapMissingDetail" xml:space="preserve">
+    <value>Share mode requires Npcap. Check "Install Npcap in WinPcap API-compatible Mode" during installation.</value>
+  </data>
+  <data name="env.npcapReady" xml:space="preserve">
+    <value>WinPcap compatible</value>
+  </data>
+  <data name="env.processFilesMissing" xml:space="preserve">
+    <value>Missing Process mode files</value>
+  </data>
+  <data name="env.running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="env.scopeCore" xml:space="preserve">
+    <value>Core components</value>
+  </data>
+  <data name="env.scopeProcessMode" xml:space="preserve">
+    <value>Process mode</value>
+  </data>
+  <data name="env.scopeShareMode" xml:space="preserve">
+    <value>Share mode</value>
+  </data>
+  <data name="env.scopeTunMode" xml:space="preserve">
+    <value>TUN mode</value>
+  </data>
+  <data name="env.shareFilesMissing" xml:space="preserve">
+    <value>Missing Share mode files</value>
+  </data>
+  <data name="env.stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="env.tunFilesMissing" xml:space="preserve">
+    <value>Missing TUN mode files</value>
+  </data>
+  <data name="env.unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="env.vcredistDetail" xml:space="preserve">
+    <value>pcap2socks.exe requires VCRUNTIME140.dll from Microsoft Visual C++ 2015-2022 Redistributable (x64).</value>
+  </data>
+  <data name="env.vcredistMissing" xml:space="preserve">
+    <value>Missing Visual C++ 2015-2022 Redistributable (x64)</value>
+  </data>
+  <data name="env.yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+<data name="home.addServerFormat" xml:space="preserve">
     <value>Add [{0}] Server</value>
   </data>
   <data name="home.deleteMode0" xml:space="preserve">

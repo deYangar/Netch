@@ -153,6 +153,16 @@ public partial class App : Application
         Program.CheckClr();
         Program.CheckOS();
 
+        // 环境体检（阶段 2）：不阻断启动，加速前 EnsureReady 按需预检，关于页可导出诊断
+        try
+        {
+            Global.LastEnvironmentReport = Services.EnvironmentChecker.Inspect();
+        }
+        catch (Exception inspectError)
+        {
+            Serilog.Log.Warning(inspectError, "Environment inspect failed");
+        }
+
         // 旧 SetHighDpiMode/EnableVisualStyles/CompatibleTextRendering 删除（WPF 不需要，DPI 由 App.manifest 兜底）
 
         // 主窗优先于托盘：托盘图标构建的任何问题不得阻断主窗显示

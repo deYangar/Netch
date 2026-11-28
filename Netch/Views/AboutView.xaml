@@ -13,6 +13,7 @@
             </StackPanel>
 
             <Button Style="{StaticResource Btn.Primary}" Content="{loc:I18N common.checkUpdate}" Command="{Binding CheckUpdateCommand}" Margin="0,0,0,8" />
+            <Button Content="{loc:I18N about.exportDiagnostics}" Command="{Binding ExportDiagnosticsCommand}" HorizontalAlignment="Left" Margin="0,0,0,12" />
             <CheckBox Content="{loc:I18N settings.others.checkBetaUpdate}" IsChecked="{Binding CheckBetaUpdate}" Margin="0,0,0,12" />
 
             <Border Background="{DynamicResource Brush.Accent.Soft}" CornerRadius="{StaticResource Radius.Corner.M}"

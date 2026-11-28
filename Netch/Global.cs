@@ -15,6 +15,9 @@ public static class Global
     /// </summary>
     public static Setting Settings = new();
 
+    /// <summary>启动时的环境体检报告（阶段 2；不阻断启动，关于页可导出诊断）</summary>
+    public static Netch.Services.EnvironmentReport? LastEnvironmentReport { get; set; }
+
     public static readonly JobObject Job = new();
 
     /// <summary>

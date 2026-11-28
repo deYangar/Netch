@@ -1,4 +1,5 @@
 using Netch.Enums;
+using Netch.Services;
 
 namespace Netch.UI.Hub;
 
@@ -27,6 +28,12 @@ public interface IMainUIHub
 
     /// <summary>信息/警告/错误提示（错误级别图标必须是 Error，修正旧版配错）</summary>
     void Alert(string text, DialogLevel level = DialogLevel.Info, string? title = null);
+
+    /// <summary>
+    ///     依赖预检问题弹窗（阶段 2）：一个窗口列全部问题，每条带动作按钮。
+    ///     DependencyException 沿 MessageException catch 链到达时优先走这里
+    /// </summary>
+    void ShowDependencyIssues(string scopeTitle, IReadOnlyList<DependencyIssue> issues);
 
     /// <summary>主窗当前状态（Waiting/Starting/Started/Stopping），供后台组件判断</summary>
     State State { get; }

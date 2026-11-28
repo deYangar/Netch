@@ -46,6 +46,12 @@ public static class MainController
         if (await ServerDnsResolver.ResolveAsync(server) == null)
             throw new MessageException(I18N.T("controller.lookupServerHostnameFailed"));
 
+        // 依赖预检（阶段 2）：按选中的内核 + 模式查依赖，问题聚合成带动作的弹窗。
+        // 链式 SOCKS5 直出不经内核，decision 传 null 只查模式侧
+        var directOutFeatures = ModeService.GetModeControllerByType(mode.Type, out _, out _).Features;
+        var isDirectOut = server is Socks5Server directSocks && (!directSocks.Auth() || directOutFeatures.HasFlag(ModeFeature.SupportSocks5Auth));
+        EnvironmentChecker.EnsureReady(isDirectOut ? null : CoreSelector.Decide(server, mode), mode);
+
         // TODO Disable NAT Type Test setting
         // cache STUN Server ip to prevent "Wrong STUN Server"
         DnsUtils.LookupAsync(DnsUtils.SplitHostPort(Global.Settings.STUN_Server, Models.Setting.StunDefaultPort).Host).Forget();
@@ -271,6 +277,17 @@ public static class MainController
         if (!(Server is Socks5Server socks5 && (!socks5.Auth() || ModeController?.Features.HasFlag(ModeFeature.SupportSocks5Auth) == true)))
         {
             var controller = CreateServerController(Server);
+
+            // 恢复路径依赖预检只记日志不弹窗：自愈链路上弹窗会打断自愈（阶段 2）
+            try
+            {
+                EnvironmentChecker.EnsureReady(new CoreDecision(controller.Kind), Mode);
+            }
+            catch (DependencyException e)
+            {
+                Log.Warning("Dependency issues on core restart: {Title}\n{Issues}",
+                    e.ScopeTitle, string.Join("\n", e.Issues.Select(i => $"- {i.Title}: {i.Message}")));
+            }
             if (controller is SingboxController singboxController)
             {
                 singboxController.Mode = Mode as Models.Modes.ProcessMode.Redirector;
