@@ -6,7 +6,9 @@ using System.Text.Json;
 using Netch;
 using Netch.Controllers;
 using Netch.Models;
+using Netch.Localization;
 using Netch.Servers;
+using Netch.Servers.Mihomo;
 using Netch.Utils;
 
 var outDir = args.Length > 0 ? args[0] : "configs";
@@ -26,15 +28,17 @@ Environment.CurrentDirectory = AppContext.BaseDirectory;
 // 路由断言会真实构造 XrayController/SingboxController（Guard 检查 bin\ 内核存在），把传入的内核复制到本进程 bin 下。
 // sing-box 必须同传：常规协议「路由不变」断言构造 SingboxController 同样过 Guard，
 // 本地程序 bin 的历史残留曾掩盖该依赖（CI 干净环境二跑实证）
-if (xrayPath != null || singboxPath != null)
-{
-    var binDir = Path.Combine(AppContext.BaseDirectory, "bin");
-    Directory.CreateDirectory(binDir);
-    if (xrayPath != null)
-        File.Copy(xrayPath, Path.Combine(binDir, "xray.exe"), true);
-    if (singboxPath != null)
-        File.Copy(singboxPath, Path.Combine(binDir, "sing-box.exe"), true);
-}
+var binDir = Path.Combine(AppContext.BaseDirectory, "bin");
+Directory.CreateDirectory(binDir);
+if (xrayPath != null)
+    File.Copy(xrayPath, Path.Combine(binDir, "xray.exe"), true);
+if (singboxPath != null)
+    File.Copy(singboxPath, Path.Combine(binDir, "sing-box.exe"), true);
+// 2026-11-29 三核路由表：mKCP/tcp+http/SSR 断言构造 MihomoController（Guard 检查 bin 内核存在）
+var repoMihomo = Path.Combine(Directory.GetParent(AppContext.BaseDirectory)!.FullName, "..", "..", "..", "..", "bin", "mihomo.exe");
+repoMihomo = Path.GetFullPath(repoMihomo);
+if (File.Exists(repoMihomo))
+    File.Copy(repoMihomo, Path.Combine(binDir, "mihomo.exe"), true);
 
 var failed = new List<string>();
 
@@ -67,20 +71,29 @@ Check("vless-xhttp link roundtrip",
 
 // ── 内核路由（全自动，2026-10-31 双核收敛）：xhttp/kcp/tcp+http 伪装/明文 Trojan → Xray 兜底，
 //    SSR 与旧 XTLS flow 与裸 QUIC 传输（随包 Xray 26.10.21 已删）明确拒绝（拍板 A），其余常规协议恒路由 sing-box ──
+// 2026-11-29 拍板 ⑤（与上游一致）：内置 Xray 只接 XHTTP；mKCP/tcp+http 归 mihomo（生成器抛带出路错误）、
+// 明文 Trojan 归 sing-box；SSR 恢复（经 mihomo）；QUIC 传输归 sing-box（实测 E10）
 if (File.Exists(Path.Combine(AppContext.BaseDirectory, "bin", "xray.exe")))
 {
-    Check("route xhttp to Xray kernel", MainController.CreateServerController(xhttpParsed) is XrayController);
+    // 简化形态 VLESS xhttp → mihomo（阶段 3 新表，§1.1 上游两步决策）；带 flow 的非简化形态 → Xray
+    Check("route xhttp simple-form to mihomo kernel", MainController.CreateServerController(xhttpParsed) is MihomoController);
     Check("route vmess xhttp to Xray kernel",
         MainController.CreateServerController(new VMessServer { TransferProtocol = "xhttp" }) is XrayController);
-    Check("route non-xhttp unchanged",
-        MainController.CreateServerController(new VMessServer { TransferProtocol = "ws" }) is SingboxController);
+    Check("route vless xhttp non-simple to Xray kernel",
+        MainController.CreateServerController(new VLESSServer { TransferProtocol = "xhttp", FakeType = "auto", Flow = "xtls-rprx-vision" }) is XrayController);
+    Check("route regular to mihomo kernel",
+        MainController.CreateServerController(new VMessServer { TransferProtocol = "ws", TLSSecureType = "tls" }) is MihomoController);
 
-    Check("route vmess kcp to Xray kernel",
-        MainController.CreateServerController(new VMessServer { TransferProtocol = "kcp" }) is XrayController);
-    Check("route vmess tcp+http(fake) to Xray kernel",
-        MainController.CreateServerController(new VMessServer { TransferProtocol = "tcp", FakeType = "http" }) is XrayController);
-    Check("route trojan none to Xray kernel",
-        MainController.CreateServerController(new TrojanServer { TLSSecureType = "none" }) is XrayController);
+    Check("route vmess kcp to mihomo kernel",
+        MainController.CreateServerController(new VMessServer { TransferProtocol = "kcp" }) is MihomoController);
+    Check("route vmess tcp+http(fake) to mihomo kernel",
+        MainController.CreateServerController(new VMessServer { TransferProtocol = "tcp", FakeType = "http" }) is MihomoController);
+    Check("route trojan none to sing-box kernel",
+        MainController.CreateServerController(new TrojanServer { TLSSecureType = "none" }) is SingboxController);
+    Check("route ssr to mihomo kernel",
+        MainController.CreateServerController(new ShadowsocksRServer()) is MihomoController);
+    Check("route vmess quic to sing-box kernel",
+        MainController.CreateServerController(new VMessServer { TransferProtocol = "quic" }) is SingboxController);
 
     bool Rejected(Server server)
     {
@@ -95,10 +108,35 @@ if (File.Exists(Path.Combine(AppContext.BaseDirectory, "bin", "xray.exe")))
         }
     }
 
-    Check("route ssr rejected", Rejected(new ShadowsocksRServer()));
     Check("route vless xtls rejected", Rejected(new VLESSServer { TLSSecureType = "xtls" }));
     Check("route trojan xtls rejected", Rejected(new TrojanServer { TLSSecureType = "xtls" }));
-    Check("route vmess quic rejected", Rejected(new VMessServer { TransferProtocol = "quic" }));
+}
+
+// ── 内置 Xray「仅 XHTTP」约束（拍板 ⑤）：非 XHTTP 节点 StartAsync 直接拒绝；自定义可执行路径不受限 ──
+{
+    var wsNode = new VMessServer { TransferProtocol = "ws", TLSSecureType = "tls", UserID = "b831381d-6324-4d53-ad4f-8cda48b30811" };
+    try
+    {
+        await new XrayController().StartAsync(wsNode);
+        Check("built-in xray rejects non-xhttp", false, "no exception");
+    }
+    catch (MessageException e)
+    {
+        Check("built-in xray rejects non-xhttp", e.Message.Contains(I18N.T("controller.xrayOnlyXhttp").Split('。')[0]), e.Message);
+    }
+
+    // 自定义路径下不触发「仅 XHTTP」：走 Guard 构造，用不存在的路径断言异常种类不同（未被仅-XHTTP 拦）
+    var fakePath = Path.Combine(AppContext.BaseDirectory, "bin", "xray-custom-missing.exe");
+    try
+    {
+        await new XrayController(fakePath).StartAsync(wsNode);
+        Check("custom xray path bypasses xhttp-only gate", false, "no exception");
+    }
+    catch (MessageException e) when (e.Message.Contains("xray-custom-missing.exe"))
+    {
+        // Guard 的文件缺失报错 = 通过了仅-XHTTP 门（拦截点在生成配置之后）
+        Check("custom xray path bypasses xhttp-only gate", true);
+    }
 }
 
 // ── 配置样例生成 ──

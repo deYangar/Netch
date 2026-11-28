@@ -38,6 +38,14 @@ public static class ExternalResourceService
             Caps = ExternalResourceCaps.CanDisable | ExternalResourceCaps.CanDelete | ExternalResourceCaps.CanUpdate | ExternalResourceCaps.CanAutoUpdate,
             AutoUpdateDefault = false, MinBytes = 1024 * 1024
         },
+        new()
+        {
+            Key = "kernel.mihomo", DisplayNameKey = "external.kernel.mihomo",
+            Kind = ExternalResourceKind.Kernel, Provider = ExternalResourceProviderKind.GitHubRelease,
+            LocalPath = @"bin\mihomo.exe",
+            Caps = ExternalResourceCaps.CanDisable | ExternalResourceCaps.CanDelete | ExternalResourceCaps.CanUpdate | ExternalResourceCaps.CanAutoUpdate,
+            AutoUpdateDefault = false, MinBytes = 1024 * 1024
+        },
 
         // 内置规则集快照（SagerNet 主源 + MetaCubeX sing 备胎；R 线 §1.3/§4.2）
         // CDN 选型（2026-11-19 实测翻案）：cdn.jsdelivr.net 直连 RST 污染（主备同 CDN 时备胎形同虚设），

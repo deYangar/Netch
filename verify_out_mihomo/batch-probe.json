@@ -1,0 +1,49 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "listeners": [
+    {
+      "name": "probe",
+      "type": "socks",
+      "listen": "127.0.0.1",
+      "port": 39102,
+      "udp": false,
+      "users": [
+        {
+          "username": "n0",
+          "password": "probe-secret"
+        },
+        {
+          "username": "n1",
+          "password": "probe-secret"
+        }
+      ]
+    }
+  ],
+  "proxies": [
+    {
+      "name": "n0",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 8388,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw"
+    },
+    {
+      "name": "n1",
+      "type": "ss",
+      "server": "203.0.113.11",
+      "port": 8389,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw"
+    }
+  ],
+  "rules": [
+    "IN-USER,n0,n0",
+    "IN-USER,n1,n1",
+    "MATCH,REJECT"
+  ]
+}

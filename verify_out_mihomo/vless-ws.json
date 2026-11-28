@@ -1,0 +1,39 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "external-controller": "127.0.0.1:39101",
+  "listeners": [
+    {
+      "name": "netch",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "port": "39100",
+      "udp": true
+    }
+  ],
+  "proxies": [
+    {
+      "name": "upstream",
+      "type": "vless",
+      "server": "203.0.113.10",
+      "port": 443,
+      "udp": true,
+      "uuid": "00000000-0000-0000-0000-000000000000",
+      "servername": "sni.example.com",
+      "tls": true,
+      "skip-cert-verify": false,
+      "client-fingerprint": "chrome",
+      "network": "ws",
+      "ws-opts": {
+        "path": "/wss",
+        "headers": {
+          "Host": "cdn.example.com"
+        }
+      }
+    }
+  ],
+  "rules": [
+    "MATCH,upstream"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "external-controller": "127.0.0.1:39101",
+  "listeners": [
+    {
+      "name": "netch",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "port": "39100",
+      "udp": true
+    }
+  ],
+  "proxies": [
+    {
+      "name": "upstream",
+      "type": "wireguard",
+      "server": "203.0.113.10",
+      "port": 51820,
+      "udp": true,
+      "ip": "172.16.0.2",
+      "private-key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "public-key": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
+      "mtu": 1420
+    }
+  ],
+  "rules": [
+    "MATCH,upstream"
+  ]
+}

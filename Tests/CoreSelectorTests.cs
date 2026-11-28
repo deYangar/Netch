@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Netch.Controllers;
 using Netch.Models;
@@ -9,8 +10,8 @@ using Netch.Servers;
 namespace Tests;
 
 /// <summary>
-///     内核路由矩阵回归（阶段 1：行为与阶段 0 的 CreateServerController 完全一致）。
-///     矩阵行 = CoreSelector.Select 的每一类判定，每行至少一个用例
+///     内核路由矩阵（阶段 3 最终表，方案 §3.3；对标上游 CoreSelectorRoutesEveryProtocolAndCapabilityToExpectedCore）。
+///     每行至少一个用例；TUN 回落与数据面回落单独成组
 /// </summary>
 [TestClass]
 public class CoreSelectorTests
@@ -25,124 +26,189 @@ public class CoreSelectorTests
         return new TunMode();
     }
 
-    #region Select 路由矩阵（与阶段 0 switch 逐行对应）
+    #region Select 路由矩阵（阶段 3 最终表）
 
     [TestMethod]
-    public void VlessXhttp_RoutesToXray()
+    public void VlessXhttpSimpleForm_RoutesToMihomo()
     {
-        var s = new VLESSServer { TransferProtocol = "xhttp" };
-        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(s));
+        // 简化形态：mode ∈ 值域、无 reality/flow/mux（extra/ECH/encryption 字段阶段 8 引入前恒通过）
+        Assert.AreEqual(CoreKind.Mihomo,
+            CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "auto", TLSSecureType = "tls" }));
+        Assert.AreEqual(CoreKind.Mihomo,
+            CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "stream-one", TLSSecureType = "none" }));
+        Assert.AreEqual(CoreKind.Mihomo,
+            CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "packet-up", TLSSecureType = "tls" }));
     }
 
     [TestMethod]
-    public void VMessXhttp_RoutesToXray()
+    public void VlessXhttpNonSimpleForm_RoutesToXray()
     {
-        var s = new VMessServer { TransferProtocol = "xhttp" };
-        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(s));
+        // reality+xhttp、flow、mux、非法 mode → Xray（简化形态不成立）
+        Assert.AreEqual(CoreKind.Xray,
+            CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "auto", TLSSecureType = "reality", RealityPublicKey = "pbk" }));
+        Assert.AreEqual(CoreKind.Xray,
+            CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "auto", Flow = "xtls-rprx-vision" }));
+        Assert.AreEqual(CoreKind.Xray,
+            CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "bogus" }));
+        // VMess/Trojan/SS 的 xhttp 一律 Xray（上游只让 VLESS 走 mihomo 的 xhttp）
+        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(new VMessServer { TransferProtocol = "xhttp" }));
+        // UsesXhttp 含 Trojan/SS 形态（阶段 8 加传输层后生效）；当前无字段即不命中 → mihomo 默认
+        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(new VLESSServer { TransferProtocol = "xhttp", FakeType = "stream-up", UseMux = true }));
     }
 
     [TestMethod]
-    public void Anytls_Hysteria2_Tuic_RouteToSingbox()
+    public void QuicTransport_RoutesToSingbox()
     {
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new AnytlsServer()));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new Hysteria2Server()));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new TUICServer()));
+        // 拍板 Q3 恢复：QUIC 传输带 TLS 由 sing-box 承载（实测 E10）
+        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new VMessServer { TransferProtocol = "quic" }));
+        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new VLESSServer { TransferProtocol = "quic", TLSSecureType = "tls" }));
     }
 
     [TestMethod]
-    public void VlessReality_RoutesToSingbox()
+    public void TrojanPlaintext_RoutesToSingbox()
     {
-        var s = new VLESSServer { TLSSecureType = "reality" };
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(s));
+        // 明文 Trojan → sing-box（实测 T02 明文 ws 通过；拍板 ⑤ 后不再归 Xray）
+        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new TrojanServer { TLSSecureType = "none" }));
     }
 
     [TestMethod]
-    public void Ssr_RoutesToUnsupported()
+    public void VMessH2Plaintext_RoutesToSingbox()
     {
-        // 阶段 1 维持 10-31 拍板 A（SSR 抛不支持）；阶段 8 恢复时改 Mihomo
-        var s = new ShadowsocksRServer();
-        Assert.ThrowsExactly<MessageException>(() => CoreSelector.Select(s));
+        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new VMessServer { TransferProtocol = "h2", TLSSecureType = "none" }));
+        // h2 + TLS → mihomo（实测 #55）
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VMessServer { TransferProtocol = "h2", TLSSecureType = "tls" }));
     }
 
     [TestMethod]
-    public void VlessXtls_TrojanXtls_VMessQuic_RouteToUnsupported()
+    public void WireGuardDualStack_RoutesToSingbox()
+    {
+        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new WireGuardServer { LocalAddresses = "172.16.0.2, fdca:1::2" }));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new WireGuardServer { LocalAddresses = "172.16.0.2" }));
+    }
+
+    [TestMethod]
+    public void SsPluginQuicMode_RoutesToSingbox()
+    {
+        // mihomo 拒绝 mode=quic（实测 E2 #13）；sing-box 支持（生成器强制补 tls）
+        Assert.AreEqual(CoreKind.Singbox,
+            CoreSelector.Select(new ShadowsocksServer { Plugin = "v2ray-plugin", PluginOption = "mode=quic;tls" }));
+        // 普通 v2ray-plugin/obfs 插件 → mihomo（实测 #12/#15）
+        Assert.AreEqual(CoreKind.Mihomo,
+            CoreSelector.Select(new ShadowsocksServer { Plugin = "v2ray-plugin", PluginOption = "mode=websocket;tls" }));
+        Assert.AreEqual(CoreKind.Mihomo,
+            CoreSelector.Select(new ShadowsocksServer { Plugin = "obfs-local", PluginOption = "obfs=http;obfs-host=example.com" }));
+    }
+
+    [TestMethod]
+    public void SsRegular_RoutesToMihomo()
+    {
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new ShadowsocksServer()));
+    }
+
+    [TestMethod]
+    public void Anytls_Hysteria2_Tuic_VlessReality_RouteToMihomo()
+    {
+        // 新表：这些不再强制 sing-box（mihomo 生成器全支持；实测 #31/#32/#33/#36）
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new AnytlsServer()));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new Hysteria2Server()));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new TUICServer()));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VLESSServer { TLSSecureType = "reality", RealityPublicKey = "pbk" }));
+    }
+
+    [TestMethod]
+    public void Ssr_Mkcp_TcpHttpCamouflage_RouteToMihomo()
+    {
+        // 拍板 Q2 恢复 SSR（经 mihomo）；mKCP 归 mihomo（拍板 ⑤）；tcp+http 伪装默认 mihomo 由生成器抛带出路错误
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new ShadowsocksRServer()));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VMessServer { TransferProtocol = "kcp" }));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VMessServer { TransferProtocol = "tcp", FakeType = "http" }));
+    }
+
+    [TestMethod]
+    public void VlessXtls_TrojanXtls_RouteToUnsupported()
     {
         Assert.ThrowsExactly<MessageException>(
             () => CoreSelector.Select(new VLESSServer { TLSSecureType = "xtls" }));
         Assert.ThrowsExactly<MessageException>(
             () => CoreSelector.Select(new TrojanServer { TLSSecureType = "xtls" }));
-        Assert.ThrowsExactly<MessageException>(
-            () => CoreSelector.Select(new VMessServer { TransferProtocol = "quic" }));
     }
 
     [TestMethod]
-    public void VMessTcpHttpCamouflage_RoutesToXray()
+    public void RegularServers_RouteToMihomo()
     {
-        var s = new VMessServer { TransferProtocol = "tcp", FakeType = "http" };
-        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(s));
-    }
-
-    [TestMethod]
-    public void VMessKcp_RoutesToXray()
-    {
-        var s = new VMessServer { TransferProtocol = "kcp" };
-        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(s));
-    }
-
-    [TestMethod]
-    public void TrojanPlaintext_RoutesToXray()
-    {
-        var s = new TrojanServer { TLSSecureType = "none" };
-        Assert.AreEqual(CoreKind.Xray, CoreSelector.Select(s));
-    }
-
-    [TestMethod]
-    public void RegularServers_RouteToSingbox()
-    {
-        // SS / Trojan TLS / VMess ws / VLESS tls / Socks5 / SSH / WireGuard 兜底 sing-box
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new ShadowsocksServer()));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new TrojanServer { TLSSecureType = "tls" }));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new VMessServer { TransferProtocol = "ws" }));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new VLESSServer { TLSSecureType = "tls" }));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new Socks5Server()));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new SSHServer()));
-        Assert.AreEqual(CoreKind.Singbox, CoreSelector.Select(new WireGuardServer()));
+        // Trojan TLS / VMess tcp/ws / VLESS tls / Socks5 / SSH / WireGuard 单栈 → mihomo
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new TrojanServer { TLSSecureType = "tls" }));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VMessServer { TransferProtocol = "ws", TLSSecureType = "tls" }));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VMessServer { TransferProtocol = "tcp", TLSSecureType = "tls" }));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new VLESSServer { TLSSecureType = "tls" }));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new Socks5Server()));
+        Assert.AreEqual(CoreKind.Mihomo, CoreSelector.Select(new SSHServer()));
     }
 
     #endregion
 
-    #region Decide（阶段 1：S3 只处理 TUN）
+    #region Decide（TUN 回落 + 数据面回落）
 
     [TestMethod]
-    public void TunMode_WithSingboxExpressibleServer_DecidesSingbox()
+    public void TunMode_MihomoCapableExpressible_FallsBackToSingbox()
     {
+        // TUN 恒 sing-box：SS 可被 sing-box 表达 → 回落
         var decision = CoreSelector.Decide(new ShadowsocksServer(), MakeTunMode());
         Assert.AreEqual(CoreKind.Singbox, decision.Kind);
+        Assert.IsFalse(decision.Downgraded);
     }
 
     [TestMethod]
-    public void TunMode_WithXrayOnlyServer_KeepsKindAndMarksDowngraded()
+    public void TunMode_MihomoCapableButInexpressible_KeepsKindAndMarksDowngraded()
     {
-        // TUN 恒 sing-box：不可回落时保持原判 + Downgraded（调用方断言 Singbox 报错，行为与阶段 0 一致）
-        var decision = CoreSelector.Decide(new VMessServer { TransferProtocol = "kcp" }, MakeTunMode());
-        Assert.AreEqual(CoreKind.Xray, decision.Kind);
+        // tcp+http 伪装 sing-box 表达不了 → 保持 mihomo + Downgraded（调用方断言报错）
+        var decision = CoreSelector.Decide(new VMessServer { TransferProtocol = "tcp", FakeType = "http" }, MakeTunMode());
+        Assert.AreEqual(CoreKind.Mihomo, decision.Kind);
         Assert.IsTrue(decision.Downgraded);
         Assert.AreNotEqual("", decision.ReasonKey);
     }
 
     [TestMethod]
-    public void ProcessMode_RegularServer_DecidesSingboxWithoutReason()
+    public void TunMode_XrayServer_KeepsKindAndMarksDowngraded()
     {
-        var decision = CoreSelector.Decide(new ShadowsocksServer(), RedirectorMode());
+        var decision = CoreSelector.Decide(new VMessServer { TransferProtocol = "xhttp" }, MakeTunMode());
+        Assert.AreEqual(CoreKind.Xray, decision.Kind);
+        Assert.IsTrue(decision.Downgraded);
+    }
+
+    [TestMethod]
+    public void ProcessMode_WithFilterDNS_RoutesMihomoBackToSingbox()
+    {
+        // 阶段 5 前：needs.Dns 的 mihomo 回落 sing-box
+        var mode = new Redirector { FilterDNS = true };
+        var decision = CoreSelector.Decide(new ShadowsocksServer(), mode);
         Assert.AreEqual(CoreKind.Singbox, decision.Kind);
+        Assert.AreEqual("core.fallback.needDataPlane", decision.ReasonKey);
+    }
+
+    [TestMethod]
+    public void ProcessMode_FilterDNSOff_KeepsMihomo()
+    {
+        var mode = new Redirector { FilterDNS = false };
+        var decision = CoreSelector.Decide(new ShadowsocksServer(), mode);
+        Assert.AreEqual(CoreKind.Mihomo, decision.Kind);
         Assert.AreEqual("", decision.ReasonKey);
-        Assert.IsFalse(decision.Downgraded);
+    }
+
+    [TestMethod]
+    public void ProcessMode_WithRules_RoutesMihomoBackToSingbox()
+    {
+        // 阶段 6 前：needs.Rules 的 mihomo 回落 sing-box
+        var mode = new Redirector { FilterDNS = false, Rules = new List<RouteRule> { new() { DomainSuffix = new List<string> { "example.com" } } } };
+        var decision = CoreSelector.Decide(new ShadowsocksServer(), mode);
+        Assert.AreEqual(CoreKind.Singbox, decision.Kind);
+        Assert.AreEqual("core.fallback.needDataPlane", decision.ReasonKey);
     }
 
     [TestMethod]
     public void ProcessMode_XrayOnlyServer_DecidesXray()
     {
-        var decision = CoreSelector.Decide(new VMessServer { TransferProtocol = "xhttp" }, RedirectorMode());
+        var decision = CoreSelector.Decide(new VMessServer { TransferProtocol = "xhttp", FakeType = "bogus" }, RedirectorMode());
         Assert.AreEqual(CoreKind.Xray, decision.Kind);
         Assert.IsFalse(decision.Downgraded);
     }
@@ -158,7 +224,6 @@ public class CoreSelectorTests
         Assert.AreEqual("tcp", new VMessServer { TransferProtocol = "tcp" }.GetNetwork());
         Assert.AreEqual("xhttp", new VMessServer { TransferProtocol = "xhttp" }.GetNetwork());
         Assert.AreEqual("ws", new VMessServer { TransferProtocol = "ws" }.GetNetwork());
-        // 非 VMess/VLESS 协议默认 tcp（Trojan/SS 等现无传输层字段）
         Assert.AreEqual("tcp", new TrojanServer().GetNetwork());
         Assert.AreEqual("tcp", new ShadowsocksServer().GetNetwork());
     }
@@ -166,11 +231,9 @@ public class CoreSelectorTests
     [TestMethod]
     public void GetSni_ReturnsPerProtocolHostSemantics()
     {
-        // VMess/VLESS：ServerName 是 SNI，Host 是伪装域名
         var vmess = new VMessServer { ServerName = "sni.example.com", Host = "fake.example.com" };
         Assert.AreEqual("sni.example.com", vmess.GetSni());
         Assert.AreEqual("fake.example.com", vmess.GetRequestHost());
-        // Trojan/AnyTLS/TUIC/Hysteria2：Host 即 SNI
         Assert.AreEqual("host.example.com", new TrojanServer { Host = "host.example.com" }.GetSni());
         Assert.IsNull(new TrojanServer { Host = "" }.GetSni());
         Assert.AreEqual("a.example.com", new AnytlsServer { Host = "a.example.com" }.GetSni());
@@ -182,7 +245,6 @@ public class CoreSelectorTests
         Assert.AreEqual("none", new VMessServer().GetTlsSecurity());
         Assert.AreEqual("tls", new VMessServer { TLSSecureType = "tls" }.GetTlsSecurity());
         Assert.AreEqual("reality", new VLESSServer { TLSSecureType = "reality" }.GetTlsSecurity());
-        // Trojan 默认 tls；AnyTLS/TUIC/Hysteria2 恒 tls
         Assert.AreEqual("tls", new TrojanServer().GetTlsSecurity());
         Assert.AreEqual("tls", new AnytlsServer().GetTlsSecurity());
         Assert.AreEqual("none", new ShadowsocksServer().GetTlsSecurity());
@@ -214,22 +276,31 @@ public class CoreSelectorTests
     [TestMethod]
     public void Channels_TableIsCompleteAndConsistent()
     {
-        // 通道表登记完整（阶段 3 加 mihomo：Kind=Mihomo、VersionArguments=-v）
+        // 三核通道齐全；mihomo 版本冒烟必须 -v（探针纪律：mihomo 无 version 子命令，误用会启动内核）
         Assert.IsTrue(CoreUpdater.Channels.ContainsKey("kernel.singbox"));
         Assert.IsTrue(CoreUpdater.Channels.ContainsKey("kernel.xray"));
+        Assert.IsTrue(CoreUpdater.Channels.ContainsKey("kernel.mihomo"));
         Assert.AreEqual(CoreKind.Singbox, CoreUpdater.Channels["kernel.singbox"].Kind);
         Assert.AreEqual(CoreKind.Xray, CoreUpdater.Channels["kernel.xray"].Kind);
-        // 版本冒烟参数：sing-box/xray 用 version 子命令（mihomo 落地时必须是 -v，探针纪律）
+        Assert.AreEqual(CoreKind.Mihomo, CoreUpdater.Channels["kernel.mihomo"].Kind);
         Assert.AreEqual("version", CoreUpdater.Channels["kernel.singbox"].VersionArguments);
         Assert.AreEqual("version", CoreUpdater.Channels["kernel.xray"].VersionArguments);
+        Assert.AreEqual("-v", CoreUpdater.Channels["kernel.mihomo"].VersionArguments);
+        // mihomo 包内文件名不是 mihomo.exe
+        Assert.AreEqual("mihomo-windows-amd64-v1.exe", CoreUpdater.Channels["kernel.mihomo"].ArchiveExeName);
     }
+
+    #endregion
+
+    #region 显示名
 
     [TestMethod]
     public void GetDisplayName_MapsSupportedKindsAndDashForUnsupported()
     {
-        Assert.AreEqual("sing-box", CoreSelector.GetDisplayName(new ShadowsocksServer()));
-        Assert.AreEqual("Xray", CoreSelector.GetDisplayName(new VMessServer { TransferProtocol = "kcp" }));
-        Assert.AreEqual("—", CoreSelector.GetDisplayName(new ShadowsocksRServer()));
+        Assert.AreEqual("mihomo", CoreSelector.GetDisplayName(new ShadowsocksServer()));
+        Assert.AreEqual("Xray", CoreSelector.GetDisplayName(new VMessServer { TransferProtocol = "xhttp" }));
+        Assert.AreEqual("sing-box", CoreSelector.GetDisplayName(new TrojanServer { TLSSecureType = "none" }));
+        Assert.AreEqual("—", CoreSelector.GetDisplayName(new VLESSServer { TLSSecureType = "xtls" }));
     }
 
     #endregion

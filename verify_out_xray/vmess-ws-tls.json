@@ -1,0 +1,55 @@
+{
+  "inbounds": [
+    {
+      "port": 2801,
+      "protocol": "socks",
+      "listen": "127.0.0.1",
+      "settings": {
+        "auth": "noauth",
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "vmess",
+      "settings": {
+        "vnext": [
+          {
+            "address": "::1",
+            "port": 443,
+            "users": [
+              {
+                "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+                "alterId": 0,
+                "security": "zero"
+              }
+            ]
+          }
+        ],
+        "port": 0,
+        "packetEncoding": "xudp",
+        "mtu": 0
+      },
+      "streamSettings": {
+        "network": "ws",
+        "security": "tls",
+        "tlsSettings": {
+          "allowInsecure": false,
+          "serverName": "sni.example.com"
+        },
+        "wsSettings": {
+          "path": "/v2ray",
+          "headers": {
+            "Host": "ws.example.com"
+          }
+        }
+      },
+      "mux": {
+        "enabled": false,
+        "packetEncoding": "xudp",
+        "concurrency": -1
+      }
+    }
+  ]
+}

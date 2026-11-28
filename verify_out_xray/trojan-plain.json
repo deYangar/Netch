@@ -1,0 +1,39 @@
+{
+  "inbounds": [
+    {
+      "port": 2801,
+      "protocol": "socks",
+      "listen": "127.0.0.1",
+      "settings": {
+        "auth": "noauth",
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "trojan",
+      "settings": {
+        "servers": [
+          {
+            "address": "::1",
+            "port": 443,
+            "method": "",
+            "password": "trojan-password-example",
+            "flow": ""
+          }
+        ],
+        "port": 0,
+        "mtu": 0
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "none"
+      },
+      "mux": {
+        "enabled": false,
+        "concurrency": 0
+      }
+    }
+  ]
+}

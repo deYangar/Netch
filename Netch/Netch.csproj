@@ -48,6 +48,7 @@
          开发构建目录缺失即不嵌入（Condition）→ 资源缺失时 EnsureKernel 静默跳过。zip 不进 git（.gitignore） -->
     <EmbeddedResource Include="..\Storage\kernel\sing-box.zip" Link="KernelEmbed\sing-box.zip" Condition="Exists('..\Storage\kernel\sing-box.zip')" />
     <EmbeddedResource Include="..\Storage\kernel\xray.zip" Link="KernelEmbed\xray.zip" Condition="Exists('..\Storage\kernel\xray.zip')" />
+    <EmbeddedResource Include="..\Storage\kernel\mihomo.zip" Link="KernelEmbed\mihomo.zip" Condition="Exists('..\Storage\kernel\mihomo.zip')" />
   </ItemGroup>
 
   <!-- 启用 WPF 后 SDK 不再隐式注入这两个命名空间（桌面负载移除规则），显式补回保持源码零改动 -->

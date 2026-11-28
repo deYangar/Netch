@@ -214,7 +214,13 @@ public static class ClashTrafficMonitor
         {
             any = true;
             if (string.Equals(tag, "block", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(tag, "dns", StringComparison.OrdinalIgnoreCase))
+                string.Equals(tag, "dns", StringComparison.OrdinalIgnoreCase) ||
+                // mihomo 内置占位出站（实测 P5/B.2：REJECT/REJECT-DROP 拒绝、PASS/PASS-RULE 不出流量、COMPATIBLE 兼容垫片）
+                string.Equals(tag, "reject", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(tag, "reject-drop", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(tag, "pass", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(tag, "pass-rule", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(tag, "compatible", StringComparison.OrdinalIgnoreCase))
                 return OutboundKind.Ignored;
 
             if (string.Equals(tag, "direct", StringComparison.OrdinalIgnoreCase))
