@@ -1,0 +1,498 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json.Serialization;
+using Netch.Localization;
+using Netch.Models;
+using Netch.Utils;
+
+namespace Netch.Servers.Mihomo;
+
+/// <summary>
+///     mihomo 配置生成（对齐上游 MihomoConfig，数据访问走我们的字段与阶段 1 访问器）。
+///     mihomo 的 -t 对未知字段一律放行（实测 E1），所以每个 ConfigureXxx 对 mihomo
+///     表达不了的输入必须主动抛，一条都不能省；错误文案指向出路（拍板 ⑤，不出现内部词）
+/// </summary>
+public static class MihomoConfig
+{
+    /// <summary>
+    ///     基础配置：单节点 + mixed 入站（listener name 固定 "netch"，与 MihomoController.StartedKeywords
+    ///     绑死，改名两边一起改）+ Clash API（连接观测/延迟/流量分账，实测 E4 兼容）
+    /// </summary>
+    public static Dictionary<string, object?> Build(Server server, string upstream, string listen, ushort port, ushort clashApiPort)
+    {
+        return new Dictionary<string, object?>
+        {
+            ["log-level"] = "info",
+            ["mode"] = "rule",
+            ["ipv6"] = true,
+            ["external-controller"] = $"127.0.0.1:{clashApiPort}",
+            ["listeners"] = new[] { new { name = "netch", type = "mixed", listen, port = port.ToString(), udp = true } },
+            ["proxies"] = new[] { BuildProxy(server, upstream) },
+            ["rules"] = new[] { "MATCH,upstream" }
+        };
+    }
+
+    /// <summary>批量测速用（阶段 7）：socks 入站 + users + IN-USER 规则（实测 #26 通过）</summary>
+    public static Dictionary<string, object?> BuildBatchProbeConfig(
+        IReadOnlyList<(string Tag, Dictionary<string, object?> Proxy)> entries,
+        ushort listenPort,
+        string secret)
+    {
+        return new Dictionary<string, object?>
+        {
+            ["log-level"] = "info",
+            ["mode"] = "rule",
+            ["ipv6"] = true,
+            ["listeners"] = new[]
+            {
+                new
+                {
+                    name = "probe",
+                    type = "socks",
+                    listen = "127.0.0.1",
+                    port = listenPort,
+                    udp = false,
+                    users = entries.Select(e => new { username = e.Tag, password = secret }).ToArray()
+                }
+            },
+            ["proxies"] = entries.Select(e => e.Proxy).ToArray(),
+            ["rules"] = entries.Select(e => $"IN-USER,{e.Tag},{e.Tag}").Append("MATCH,REJECT").ToArray()
+        };
+    }
+
+    /// <summary>单个节点 → mihomo proxy 对象；不支持的输入主动抛（E1：-t 会放行未知字段）</summary>
+    public static Dictionary<string, object?> BuildProxy(Server server, string upstream, string name = "upstream")
+    {
+        var proxy = new Dictionary<string, object?>
+        {
+            ["name"] = name,
+            ["type"] = ProxyType(server),
+            ["server"] = upstream,
+            ["port"] = server.Port
+        };
+
+        // UDP：除 SSH 外全开（mihomo 侧 TCP 型协议不认 udp 键的部分内核会忽略，实测无害）
+        if (server is not SSHServer)
+            proxy["udp"] = true;
+
+        switch (server)
+        {
+            case Socks5Server socks5:
+                proxy["type"] = "socks5";
+                if (!string.IsNullOrEmpty(socks5.Username)) proxy["username"] = socks5.Username;
+                if (!string.IsNullOrEmpty(socks5.Password)) proxy["password"] = socks5.Password;
+                break;
+
+            case ShadowsocksServer ss:
+                ConfigureShadowsocks(proxy, ss);
+                break;
+
+            case ShadowsocksRServer ssr:
+                proxy["type"] = "ssr";
+                proxy["cipher"] = ssr.EncryptMethod;
+                proxy["password"] = ssr.Password;
+                proxy["protocol"] = ssr.Protocol;
+                proxy["protocol-param"] = ssr.ProtocolParam ?? "";
+                proxy["obfs"] = ssr.OBFS;
+                proxy["obfs-param"] = ssr.OBFSParam ?? "";
+                break;
+
+            case VLESSServer or VMessServer or TrojanServer:
+                ConfigureV2ray(proxy, server);
+                break;
+
+            case WireGuardServer wg:
+                ConfigureWireGuard(proxy, wg);
+                break;
+
+            case Hysteria2Server hysteria2:
+                ConfigureTls(proxy, hysteria2, "sni", required: true);
+                ConfigureHysteria(proxy, hysteria2);
+                break;
+
+            case TUICServer tuic:
+                ConfigureTls(proxy, tuic, "sni", required: true);
+                if (!proxy.ContainsKey("alpn")) proxy["alpn"] = Array.Empty<string>();
+                proxy["uuid"] = tuic.Uuid;
+                proxy["password"] = tuic.Password;
+                proxy["udp-relay-mode"] = tuic.UdpRelayMode;
+                proxy["congestion-controller"] = tuic.CongestionControl;
+                break;
+
+            case AnytlsServer anytls:
+                ConfigureTls(proxy, anytls, "sni", required: true);
+                proxy["password"] = anytls.Password;
+                break;
+
+            case SSHServer ssh:
+                ConfigureSsh(proxy, ssh);
+                break;
+
+            default:
+                throw new MessageException(I18N.TF("mihomo.nodeTypeNotSupported0", server.Type));
+        }
+
+        return proxy;
+    }
+
+    private static string ProxyType(Server server)
+    {
+        return server switch
+        {
+            Socks5Server => "socks5",
+            ShadowsocksServer => "ss",
+            ShadowsocksRServer => "ssr",
+            VLESSServer => "vless",
+            VMessServer => "vmess",
+            TrojanServer => "trojan",
+            Hysteria2Server => "hysteria2",
+            TUICServer => "tuic",
+            AnytlsServer => "anytls",
+            SSHServer => "ssh",
+            WireGuardServer => "wireguard",
+            _ => throw new MessageException(I18N.TF("mihomo.nodeTypeNotSupported0", server.Type))
+        };
+    }
+
+    private static void ConfigureV2ray(Dictionary<string, object?> proxy, Server server)
+    {
+        // 拍板 ⑤：tcp+http 伪装、开 V2Ray Mux 的节点不再由内置 Xray 兜底，到这里给出指向出路的明确报错
+        if (server is VMessServer { TransferProtocol: "tcp", FakeType: "http" })
+            throw new MessageException(I18N.T("mihomo.tcpHttpCamouflageNotSupported"));
+        if (server is VMessServer or VLESSServer)
+        {
+            var nodeMux = server switch
+            {
+                VLESSServer vless => vless.UseMux,
+                VMessServer vmess => vmess.UseMux,
+                _ => null
+            };
+            if (nodeMux ?? Global.Settings.V2RayConfig.UseMux)
+                throw new MessageException(I18N.T("mihomo.v2rayMuxNotSupported"));
+        }
+
+        switch (server)
+        {
+            case TrojanServer trojan:
+            {
+                if (!string.IsNullOrEmpty(trojan.Password))
+                    proxy["password"] = trojan.Password;
+                break;
+            }
+
+            case VLESSServer vless:
+            {
+                if (string.IsNullOrWhiteSpace(vless.UserID))
+                    throw new MessageException(I18N.TF("mihomo.missingUuid0", server.Type));
+                proxy["uuid"] = Guid.TryParse(vless.UserID, out var id) ? id.ToString() : vless.UserID.GenerateUUIDv5();
+                if (!string.IsNullOrEmpty(vless.GetFlow()))
+                    proxy["flow"] = vless.Flow;
+                break;
+            }
+
+            case VMessServer vmess:
+            {
+                if (string.IsNullOrWhiteSpace(vmess.UserID))
+                    throw new MessageException(I18N.TF("mihomo.missingUuid0", server.Type));
+                proxy["uuid"] = Guid.TryParse(vmess.UserID, out var id) ? id.ToString() : vmess.UserID.GenerateUUIDv5();
+                proxy["cipher"] = vmess.EncryptMethod;
+                proxy["alterId"] = vmess.AlterID;
+                break;
+            }
+        }
+
+        ConfigureTls(proxy, server, server is TrojanServer ? "sni" : "servername", server is TrojanServer);
+
+        var network = server.GetNetwork();
+        var host = server.GetRequestHost();
+        var path = server switch
+        {
+            VLESSServer { Path: { } p } => string.IsNullOrEmpty(p) ? "/" : p,
+            VMessServer { Path: { } p } => string.IsNullOrEmpty(p) ? "/" : p,
+            _ => "/"
+        };
+        var authority = $"{ProxyUriHost(server.Hostname)}:{server.Port}";
+
+        switch (network)
+        {
+            case "tcp":
+                // tcp 裸传（伪装 header 的 tcp+http 已在开头拒绝，其余 FakeType 值是 kcp 专用）
+                break;
+
+            case "ws":
+                proxy["network"] = "ws";
+                var ws = new Dictionary<string, object?>
+                {
+                    ["path"] = path,
+                    ["headers"] = new Dictionary<string, string> { ["Host"] = string.IsNullOrEmpty(host) ? authority : host }
+                };
+                var earlyData = path.IndexOf("?ed=", StringComparison.Ordinal);
+                if (earlyData >= 0 && int.TryParse(path[(earlyData + 4)..], out var size) && size > 0)
+                {
+                    ws["path"] = path[..earlyData];
+                    ws["max-early-data"] = size;
+                    ws["early-data-header-name"] = "Sec-WebSocket-Protocol";
+                }
+
+                proxy["ws-opts"] = ws;
+                break;
+
+            case "h2":
+                proxy["network"] = "h2";
+                proxy["h2-opts"] = new
+                {
+                    host = string.IsNullOrWhiteSpace(host) ? new[] { authority } : new[] { host },
+                    path
+                };
+                break;
+
+            case "grpc":
+                // mihomo 不支持 grpc multi 模式（gun 以外的 Frame 模式）；host 伪装域名同理
+                if (!string.IsNullOrEmpty(host))
+                    throw new MessageException(I18N.T("mihomo.grpcHostNotSupported"));
+                proxy["network"] = "grpc";
+                proxy["grpc-opts"] = new Dictionary<string, string> { ["grpc-service-name"] = server switch
+                {
+                    VMessServer { Path: { } gp } when gp.Length > 0 => gp,
+                    VLESSServer { Path: { } vp } when vp.Length > 0 => vp,
+                    _ => ""
+                } };
+                break;
+
+            case "kcp":
+                // 实测 #20：VMess mkcp 校验通过；参数取全局 KcpConfig（与 Xray 生成器同源）
+                var kcp = Global.Settings.V2RayConfig.KcpConfig;
+                proxy["network"] = "mkcp";
+                proxy["mkcp-opts"] = new Dictionary<string, object?>
+                {
+                    ["mtu"] = kcp.mtu,
+                    ["tti"] = kcp.tti,
+                    ["uplink-capacity"] = kcp.uplinkCapacity,
+                    ["downlink-capacity"] = kcp.downlinkCapacity,
+                    ["congestion"] = kcp.congestion,
+                    ["read-buffer"] = kcp.readBufferSize,
+                    ["write-buffer"] = kcp.writeBufferSize,
+                    ["seed"] = server switch
+                    {
+                        VMessServer { Path: { } kp } when kp.Length > 0 => kp,
+                        VLESSServer { Path: { } vp2 } when vp2.Length > 0 => vp2,
+                        _ => ""
+                    },
+                    ["header"] = server is VMessServer v ? v.FakeType ?? "none" : "none"
+                };
+                break;
+
+            case "xhttp":
+                // 上游只让 VLESS 走 mihomo 的 xhttp（实测 #24/#50：VMess xhttp 校验放行但行为未验证，跟随上游）
+                if (server is not VLESSServer)
+                    throw new MessageException(I18N.T("mihomo.xhttpOnlyVless"));
+                proxy["network"] = "xhttp";
+                var vlessXhttp = (VLESSServer)server;
+                var xhttpHost = !string.IsNullOrEmpty(server.GetSni()) && server.GetTlsSecurity() == "tls"
+                    ? server.GetSni()
+                    : server.Hostname;
+                var xhttpMode = XhttpModes.Contains(vlessXhttp.FakeType ?? "") ? vlessXhttp.FakeType ?? "auto" : "auto";
+                proxy["xhttp-opts"] = new
+                {
+                    path,
+                    host = !string.IsNullOrEmpty(host) ? host : ProxyUriHost(xhttpHost),
+                    mode = string.IsNullOrEmpty(xhttpMode) ? "auto" : xhttpMode
+                };
+                break;
+
+            default:
+                throw new MessageException(I18N.TF("mihomo.transportNotSupported0", network));
+        }
+    }
+
+    /// <summary>上游 Constants.XhttpMode 同款值域（简化形态的 mode）</summary>
+    private static readonly HashSet<string> XhttpModes = new(StringComparer.Ordinal)
+    {
+        "", "none", "auto", "packet-up", "stream-up", "stream-one"
+    };
+
+    /// <summary>
+    ///     VLESS「简化形态」判定（§1.1 的 8 条，本阶段字段受限版：extra/ECH/VLESS encryption 字段
+    ///     阶段 8 才有，未配置即通过）。不满足 → 路由 Xray
+    /// </summary>
+    public static bool CanUseMihomoXhttp(VLESSServer server)
+    {
+        // ① 无 extra：字段阶段 8 引入，恒满足
+        // ② mode ∈ 值域
+        if (!XhttpModes.Contains(server.FakeType ?? ""))
+            return false;
+        // ③ 安全层 ∈ {空, none, tls}（reality → Xray）
+        var security = server.GetTlsSecurity();
+        if (security is not ("none" or "tls"))
+            return false;
+        // ④ 无自定义证书与指纹：阶段 8 字段，恒满足
+        // ⑤ 无 ECH：阶段 8 字段，恒满足
+        // ⑥ ALPN 只含 h2/http/1.1：阶段 8 字段，恒满足
+        // ⑦ 无 flow
+        if (!string.IsNullOrEmpty(server.GetFlow()))
+            return false;
+        // ⑧ 无 VLESS encryption（阶段 8 字段，恒满足）
+        // + 未开 Mux
+        if (server.UseMux == true)
+            return false;
+        return true;
+    }
+
+    /// <summary>节点是否使用 XHTTP 传输（VMess/VLESS/Trojan/SS + network=xhttp；上游 UsesXhttp 同款）</summary>
+    internal static bool UsesXhttp(Server server)
+    {
+        return server.GetNetwork() == "xhttp" && server is VLESSServer or VMessServer or TrojanServer or ShadowsocksServer;
+    }
+
+    private static void ConfigureShadowsocks(Dictionary<string, object?> proxy, ShadowsocksServer server)
+    {
+        proxy["type"] = "ss";
+        proxy["cipher"] = server.EncryptMethod;
+        proxy["password"] = server.Password;
+
+        var plugin = server.Plugin?.Trim();
+        var options = server.PluginOption?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
+        string? Option(string key) => options.LastOrDefault(option => option.StartsWith(key + "=", StringComparison.Ordinal))?[(key.Length + 1)..];
+        var pluginHost = Option("obfs-host") ?? Option("host") ?? server.Hostname;
+
+        switch (plugin)
+        {
+            case null or "":
+                break;
+
+            case "obfs-local" or "simple-obfs":
+                proxy["plugin"] = "obfs";
+                proxy["plugin-opts"] = new { mode = Option("obfs") ?? "http", host = pluginHost };
+                break;
+
+            case "v2ray-plugin" when Option("mode") is null or "websocket":
+                if (Option("certRaw") != null)
+                    throw new MessageException(I18N.T("mihomo.ssPluginCertRequired"));
+                proxy["plugin"] = "v2ray-plugin";
+                proxy["plugin-opts"] = new Dictionary<string, object?>
+                {
+                    ["mode"] = "websocket",
+                    ["host"] = Option("host") ?? pluginHost,
+                    ["path"] = Option("path") ?? "/",
+                    ["tls"] = options.Contains("tls"),
+                    // 全局跳过证书校验（阶段 8 前无节点级 AllowInsecure）
+                    ["skip-cert-verify"] = Global.Settings.V2RayConfig.AllowInsecure,
+                    ["mux"] = int.TryParse(Option("mux"), out var mux) && mux > 0
+                };
+                break;
+
+            case "shadow-tls":
+                // 实测 #49：shadow-tls 插件 v3 校验通过；完整 ShadowTLS 节点阶段 8 以独立协议承接
+                proxy["plugin"] = "shadow-tls";
+                proxy["plugin-opts"] = new Dictionary<string, object?>
+                {
+                    ["version"] = int.TryParse(Option("v"), out var v) ? v : 2,
+                    ["password"] = Option("password") ?? server.Password,
+                    ["host"] = pluginHost
+                };
+                break;
+
+            default:
+                throw new MessageException(I18N.TF("mihomo.ssPluginNotSupported0", plugin));
+        }
+    }
+
+    private static void ConfigureWireGuard(Dictionary<string, object?> proxy, WireGuardServer server)
+    {
+        proxy["type"] = "wireguard";
+
+        var addresses = server.LocalAddresses?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (addresses is not { Count: > 0 })
+            throw new MessageException(I18N.T("mihomo.wgMissingAddress"));
+
+        foreach (var address in addresses)
+        {
+            if (!IPAddress.TryParse(address.Split('/')[0], out var ip))
+                throw new MessageException(I18N.T("mihomo.wgInvalidAddress"));
+            proxy[ip.AddressFamily == AddressFamily.InterNetwork ? "ip" : "ipv6"] = address;
+        }
+
+        proxy["private-key"] = server.PrivateKey;
+        proxy["public-key"] = server.PeerPublicKey;
+        if (!string.IsNullOrEmpty(server.PreSharedKey))
+            proxy["pre-shared-key"] = server.PreSharedKey;
+        proxy["mtu"] = server.MTU > 0 ? server.MTU : 1280;
+    }
+
+    private static void ConfigureHysteria(Dictionary<string, object?> proxy, Hysteria2Server server)
+    {
+        // 增量选项（hop-interval-max/bbr-profile）阶段 8 才有字段；有 ports 时 interval 必须 ≥5s（实测 #3 放行但运行时钳制）
+        proxy["password"] = server.Password;
+        if (server.UpMbps > 0) proxy["up"] = $"{server.UpMbps} Mbps";
+        if (server.DownMbps > 0) proxy["down"] = $"{server.DownMbps} Mbps";
+        if (!string.IsNullOrEmpty(server.ObfsPassword))
+        {
+            proxy["obfs"] = "salamander";
+            proxy["obfs-password"] = server.ObfsPassword;
+        }
+    }
+
+    private static void ConfigureTls(Dictionary<string, object?> proxy, Server server, string sniKey, bool required = false)
+    {
+        var security = server.GetTlsSecurity();
+        if (security is not ("none" or "tls" or "reality"))
+            throw new MessageException(I18N.TF("mihomo.tlsTypeNotSupported0", security));
+
+        var reality = security == "reality";
+        if (!required && !reality && security != "tls")
+            return;
+
+        proxy[sniKey] = server.GetSni() ?? server.Hostname;
+        if (server is VMessServer or VLESSServer)
+            proxy["tls"] = true;
+
+        var alpn = server.GetAlpn();
+        if (alpn is { Count: > 0 })
+            proxy["alpn"] = alpn;
+
+        var fingerprint = server switch
+        {
+            VLESSServer { Fingerprint: { } fp } => fp,
+            _ => null
+        };
+
+        if (reality)
+        {
+            if (server is not VLESSServer vlessReality || string.IsNullOrWhiteSpace(vlessReality.RealityPublicKey))
+                throw new MessageException(I18N.T("mihomo.realityNotPreservable"));
+            proxy["reality-opts"] = new Dictionary<string, string>
+            {
+                ["public-key"] = vlessReality.RealityPublicKey,
+                ["short-id"] = vlessReality.RealityShortId ?? ""
+            };
+            if (string.IsNullOrEmpty(fingerprint) || fingerprint == "none")
+                fingerprint = "chrome";
+        }
+        else
+            proxy["skip-cert-verify"] = server.GetAllowInsecure() ?? Global.Settings.V2RayConfig.AllowInsecure;
+
+        if (!string.IsNullOrEmpty(fingerprint) && fingerprint != "none" && server is VMessServer or VLESSServer or TrojanServer or AnytlsServer)
+            proxy["client-fingerprint"] = fingerprint;
+    }
+
+    private static void ConfigureSsh(Dictionary<string, object?> proxy, SSHServer server)
+    {
+        // mihomo 不支持自定义 client version（上游同款拒绝；该节点调度进 sing-box）
+        proxy["type"] = "ssh";
+        proxy["username"] = server.User;
+        if (!string.IsNullOrEmpty(server.Password))
+            proxy["password"] = server.Password;
+        if (!string.IsNullOrEmpty(server.PrivateKey))
+            proxy["private-key"] = server.PrivateKey;
+    }
+
+    /// <summary>IPv6 安全的 host 提取（上游 ProxyUri.Host 同款；阶段 8 随 ProxyUri 工具类统一）</summary>
+    private static string ProxyUriHost(string address)
+    {
+        return IPAddress.TryParse(address, out var ip) && ip.AddressFamily == AddressFamily.InterNetworkV6
+            ? $"[{address}]"
+            : address;
+    }
+
+
+}

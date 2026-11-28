@@ -1,0 +1,158 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using Netch.Controllers;
+using Netch.Interfaces;
+using Netch.Localization;
+using Netch.Models;
+using Netch.Utils;
+
+namespace Netch.Servers.Mihomo;
+
+/// <summary>
+///     mihomo 出口内核（阶段 3）：配置预检（-t，15 秒超时，实测 E6 遇 geo 会联网必须限时）→
+///     Guard 托管启动（StartedKeywords 为实测 E3 的 listener 就绪行）→ SOCKS5 握手确认。
+///     -d 独立 data\mihomo\（内核写 cache.db；阶段 6 rule-provider 文件也放这里，不与 sing-box 混）
+/// </summary>
+public sealed class MihomoController : Guard, IServerController, IClashApiProvider, IMultiNodeController, IDnsTakeoverProvider
+{
+    /// <summary>内置传 null；阶段 9 自定义内核（MihomoConfig 模式）传用户自己的 mihomo 路径</summary>
+    public MihomoController(string? executablePath = null) : base(executablePath ?? "mihomo.exe", encoding: Encoding.UTF8)
+    {
+    }
+
+    // 【实测 E3】listener 就绪行（[netch] 为 listener name）；proxy-groups 初始化在其后另打一行（阶段 4 批量测速要多等）
+    protected override IEnumerable<string> StartedKeywords => new[] { "Mixed(http+socks)[netch] proxy listening at:" };
+
+    protected override IEnumerable<string> FailedKeywords => new[] { "level=fatal", "Listener netch listen err:" };
+
+    public override string Name => "mihomo";
+
+    /// <summary>内核归属（IsRunningChannel 按此比较）</summary>
+    public CoreKind Kind => CoreKind.Mihomo;
+
+    public ushort? Socks5LocalPort { get; set; }
+
+    public string? LocalAddress { get; set; }
+
+    /// <summary>Clash API 端口（一律开启：连接观测/延迟/流量分账；实测 E4 端点兼容我们的客户端）</summary>
+    public ushort? ClashApiPort { get; private set; }
+
+    /// <summary>出站 tag → 节点映射（阶段 4 分组数据面起多于 1 项）</summary>
+    public IReadOnlyDictionary<string, Server> OutboundTagMap { get; private set; } = new Dictionary<string, Server>();
+
+    public bool MultiNode => OutboundTagMap.Count > 1;
+
+    /// <summary>
+    ///     进程模式 DNS 接管（阶段 5 改 ViaListener）：P1 探针定案——mihomo 不劫持 SOCKS 入站的
+    ///     UDP:53，DNS 经 dns.listen 直转（ViaListener）是唯一通路；本阶段恒 None（显式标记「DNS 未分流」）
+    /// </summary>
+    public DnsTakeover DnsTakeover => DnsTakeover.None;
+
+    public ushort? DnsListenPort => null;
+
+    public async Task<Socks5Server> StartAsync(Server s)
+    {
+        var address = this.LocalAddress();
+        var port = this.Socks5LocalPort();
+
+        // 节点地址预解析（订阅级 Hosts/DoH 在 ServerDnsResolver 生效；阶段 4 起分组解析在调度侧统一做）
+        var upstream = await s.AutoResolveHostnameAsync();
+
+        ClashApiPort = PortHelper.GetAvailablePort(PortType.TCP);
+        var config = MihomoConfig.Build(s, upstream, address, port, ClashApiPort.Value);
+
+        var dataDirectory = Path.Combine(Global.NetchDir, "data", "mihomo");
+        var configPath = Path.Combine(Global.NetchDir, "data", "mihomo.json");
+        Directory.CreateDirectory(dataDirectory);
+        await File.WriteAllTextAsync(configPath, JsonSerializer.Serialize(config, Global.NewCustomJsonSerializerOptions()));
+
+        // Guard 工作目录是 bin，命令行全部相对路径
+        var arguments = $"-d \"..\\data\\mihomo\" -f \"..\\data\\mihomo.json\"";
+        await CheckConfigAsync(arguments);
+        try
+        {
+            await StartGuardAsync(arguments);
+        }
+        catch (MessageException error)
+        {
+            throw new MessageException($"{error.Message}\n{I18N.TF("mihomo.seeLog0", "logging\\mihomo.log")}");
+        }
+
+        var localIp = IPAddress.Parse(address);
+        if (localIp.Equals(IPAddress.Any))
+            localIp = IPAddress.Loopback;
+        if (localIp.Equals(IPAddress.IPv6Any))
+            localIp = IPAddress.IPv6Loopback;
+
+        try
+        {
+            await CheckSocksAsync(localIp, port);
+            if (Instance.HasExited)
+                throw new MessageException(I18N.T("mihomo.hasExited"));
+        }
+        catch (Exception error) when (error is MessageException or IOException or SocketException or OperationCanceledException)
+        {
+            await StopAsync();
+            throw new MessageException($"{I18N.TF("mihomo.startFailed0", error.Message)}\n{I18N.TF("mihomo.seeLog0", "logging\\mihomo.log")}");
+        }
+
+        return new Socks5Server(localIp.ToString(), port, upstream);
+    }
+
+    protected override void OnStartFailed()
+    {
+    }
+
+    /// <summary>启动前预检：mihomo -t（15 秒超时，E6：-t 不是纯离线，遇 geo 类配置会联网下载）</summary>
+    private async Task CheckConfigAsync(string arguments)
+    {
+        using var check = Process.Start(new ProcessStartInfo(Instance.StartInfo.FileName, $"-t {arguments}")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            WorkingDirectory = Instance.StartInfo.WorkingDirectory
+        }) ?? throw new MessageException(I18N.T("mihomo.checkStartFailed"));
+
+        var stdout = check.StandardOutput.ReadToEndAsync();
+        var stderr = check.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try
+        {
+            await check.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!check.HasExited)
+                check.Kill();
+            throw new MessageException(I18N.T("mihomo.checkTimeout"));
+        }
+
+        if (check.ExitCode != 0)
+        {
+            await File.WriteAllTextAsync(LogPath, await stdout + await stderr);
+            throw new MessageException($"{I18N.T("mihomo.checkFailed")}\n{I18N.TF("mihomo.seeLog0", "logging\\mihomo.log")}");
+        }
+    }
+
+    /// <summary>启动后确认：3 秒超时的 SOCKS5 握手（上游同款）</summary>
+    private static async Task CheckSocksAsync(IPAddress ip, ushort port)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        using var client = new TcpClient(ip.AddressFamily);
+        await client.ConnectAsync(ip, port, timeout.Token);
+        var stream = client.GetStream();
+        await stream.WriteAsync(new byte[] { 5, 1, 0 }, timeout.Token);
+        var reply = new byte[2];
+        await stream.ReadExactlyAsync(reply, timeout.Token);
+        if (reply[0] != 5 || reply[1] != 0)
+            throw new MessageException(I18N.T("mihomo.socksHandshakeFailed"));
+    }
+}

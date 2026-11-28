@@ -13,14 +13,15 @@ public abstract class Guard
     private FileStream? _logFileStream;
     private StreamWriter? _logStreamWriter;
 
-    /// <param name="mainFile">application path relative of Netch\bin</param>
+    /// <param name="mainFile">application path relative of Netch\bin；绝对路径按原样解析（阶段 3：自定义内核传用户自己的同款核心）</param>
     /// <param name="redirectOutput"></param>
     /// <param name="encoding">application output encode</param>
     protected Guard(string mainFile, bool redirectOutput = true, Encoding? encoding = null)
     {
         RedirectOutput = redirectOutput;
 
-        var fileName = Path.GetFullPath($"bin\\{mainFile}");
+        var fileName = Path.IsPathRooted(mainFile) ? mainFile : Path.GetFullPath($"bin\\{mainFile}");
+        ExecutablePath = fileName;
 
         if (!File.Exists(fileName))
             throw new MessageException(
@@ -43,6 +44,9 @@ public abstract class Guard
             }
         };
     }
+
+    /// <summary>解析后的内核可执行文件绝对路径（自定义内核场景由 CustomCoreHelper 读取，阶段 9）</summary>
+    public string ExecutablePath { get; }
 
     public string LogPath => Path.Combine(Global.NetchDir, $"logging\\{Name}.log");
 
