@@ -193,6 +193,9 @@ public static partial class ClashConfigParser
             "trusttunnel" => MapTrustTunnel(map),
             "mieru" => MapMieru(map),
             "shadowquic" => MapShadowQUIC(map),
+            "amneziawg" => MapWireGuard(map) is { } wg ? CloneAsAwg(wg) : null,
+            "naive" => MapNaive(map),
+            "masque" => MapMasque(map),
             _ => throw new NotSupportedException($"Clash proxy type \"{type}\" is not supported")
         };
 
@@ -571,6 +574,47 @@ public static partial class ClashConfigParser
             server.ProtoExtra.SshHostKeyAlgorithms = string.Join(",", algorithms.Where(a => a != null));
         if (GetStrOrNull(map, "client-version") is { } clientVersion)
             server.ProtoExtra.SshClientVersion = clientVersion;
+        return server;
+    }
+
+    private static AmneziaWGServer CloneAsAwg(WireGuardServer wireguard)
+    {
+        var awg = new AmneziaWGServer
+        {
+            PrivateKey = wireguard.PrivateKey,
+            PeerPublicKey = wireguard.PeerPublicKey,
+            PreSharedKey = wireguard.PreSharedKey,
+            LocalAddresses = wireguard.LocalAddresses,
+            MTU = wireguard.MTU,
+            Remark = wireguard.Remark,
+            Group = wireguard.Group
+        };
+        awg.ProtoExtra.WgReserved = wireguard.ProtoExtra.WgReserved;
+        return awg;
+    }
+
+    private static NaiveServer MapNaive(Dictionary<object, object?> map)
+    {
+        var server = new NaiveServer
+        {
+            Username = GetStr(map, "username") ?? "",
+            Password = GetStr(map, "password") ?? "",
+            Host = GetStrOrNull(map, "sni")
+        };
+        ReadCommonTls(map, server.ProtoExtra);
+        return server;
+    }
+
+    private static MasqueServer MapMasque(Dictionary<object, object?> map)
+    {
+        var server = new MasqueServer
+        {
+            Username = GetStr(map, "username") ?? "",
+            Password = GetStr(map, "password") ?? "",
+            Host = GetStrOrNull(map, "sni")
+        };
+        server.ProtoExtra.MasquePath = GetStrOrNull(map, "path");
+        ReadCommonTls(map, server.ProtoExtra);
         return server;
     }
 

@@ -56,6 +56,41 @@ public static class ServerFormRegistry
             F.Text("socks5.remoteHostname", x => ((Socks5Server)x).RemoteHostname.ValueOrDefault(), (x, v) => ((Socks5Server)x).RemoteHostname = v as string),
         ]),
 
+        ["AmneziaWG"] = Def<AmneziaWGServer>("AmneziaWG", s =>
+        [
+            ..Common(s),
+            F.Password("awg.privateKey", x => ((AmneziaWGServer)x).PrivateKey, (x, v) => ((AmneziaWGServer)x).PrivateKey = v as string ?? "",
+                v => v.IsNullOrWhiteSpace() ? F.ErrorRequired : null),
+            F.Text("awg.peerPublicKey", x => ((AmneziaWGServer)x).PeerPublicKey, (x, v) => ((AmneziaWGServer)x).PeerPublicKey = v as string ?? ""),
+            F.Text("awg.preSharedKey", x => ((AmneziaWGServer)x).PreSharedKey, (x, v) => ((AmneziaWGServer)x).PreSharedKey = v as string ?? ""),
+            F.Text("awg.localAddresses", x => ((AmneziaWGServer)x).LocalAddresses, (x, v) => ((AmneziaWGServer)x).LocalAddresses = v as string ?? "172.16.0.2"),
+            F.Text("awg.reserved", x => ((AmneziaWGServer)x).ProtoExtra.WgReserved, (x, v) => ((AmneziaWGServer)x).ProtoExtra.WgReserved = v as string ?? ""),
+            F.Text("awg.jc", x => ((AmneziaWGServer)x).ProtoExtra.AwgJc, (x, v) => ((AmneziaWGServer)x).ProtoExtra.AwgJc = v as int? ?? 0),
+            F.Text("awg.jmin", x => ((AmneziaWGServer)x).ProtoExtra.AwgJmin, (x, v) => ((AmneziaWGServer)x).ProtoExtra.AwgJmin = v as int? ?? 0),
+            F.Text("awg.jmax", x => ((AmneziaWGServer)x).ProtoExtra.AwgJmax, (x, v) => ((AmneziaWGServer)x).ProtoExtra.AwgJmax = v as int? ?? 0),
+            F.Text("awg.s1", x => ((AmneziaWGServer)x).ProtoExtra.AwgS1, (x, v) => ((AmneziaWGServer)x).ProtoExtra.AwgS1 = v as int? ?? 0),
+            F.Text("awg.s2", x => ((AmneziaWGServer)x).ProtoExtra.AwgS2, (x, v) => ((AmneziaWGServer)x).ProtoExtra.AwgS2 = v as int? ?? 0),
+        ]),
+
+        ["Naive"] = Def<NaiveServer>("Naive", s =>
+        [
+            ..Common(s),
+            F.Text("naive.username", x => ((NaiveServer)x).Username, (x, v) => ((NaiveServer)x).Username = v as string ?? ""),
+            F.Password("naive.password", x => ((NaiveServer)x).Password, (x, v) => ((NaiveServer)x).Password = v as string ?? ""),
+            F.Text("naive.host", x => ((NaiveServer)x).Host, (x, v) => ((NaiveServer)x).Host = v as string ?? ""),
+            F.Check("naive.quic", x => ((NaiveServer)x).ProtoExtra.NaiveQuic, (x, v) => ((NaiveServer)x).ProtoExtra.NaiveQuic = v as bool? ?? false),
+        ]),
+
+        ["MASQUE"] = Def<MasqueServer>("MASQUE", s =>
+        [
+            ..Common(s),
+            F.Text("masque.username", x => ((MasqueServer)x).Username, (x, v) => ((MasqueServer)x).Username = v as string ?? ""),
+            F.Password("masque.password", x => ((MasqueServer)x).Password, (x, v) => ((MasqueServer)x).Password = v as string ?? ""),
+            F.Text("masque.host", x => ((MasqueServer)x).Host, (x, v) => ((MasqueServer)x).Host = v as string ?? ""),
+            F.Text("masque.path", x => ((MasqueServer)x).ProtoExtra.MasquePath, (x, v) => ((MasqueServer)x).ProtoExtra.MasquePath = v as string ?? ""),
+            F.Text("masque.headers", x => ((MasqueServer)x).ProtoExtra.MasqueHeaders, (x, v) => ((MasqueServer)x).ProtoExtra.MasqueHeaders = v as string ?? ""),
+        ]),
+
         ["Mieru"] = Def<MieruServer>("Mieru", s =>
         [
             ..Common(s),

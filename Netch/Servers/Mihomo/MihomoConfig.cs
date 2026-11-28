@@ -694,6 +694,42 @@ public static class MihomoConfig
         if (!string.IsNullOrEmpty(server.PreSharedKey))
             proxy["pre-shared-key"] = server.PreSharedKey;
         proxy["mtu"] = server.MTU > 0 ? server.MTU : 1280;
+
+        // AmneziaWG 混淆参数（阶段 8；上游同款 amnezia-wg-option 形态）
+        if (server is AmneziaWGServer amnezia)
+        {
+            var awgExtra = amnezia.ProtoExtra;
+            var awgOption = new Dictionary<string, object?>();
+            if (awgExtra.AwgVersion is > 0) awgOption["version"] = awgExtra.AwgVersion.Value;
+            if (awgExtra.AwgJc is >= 0) awgOption["jc"] = awgExtra.AwgJc.Value;
+            if (awgExtra.AwgJmin is >= 0) awgOption["jmin"] = awgExtra.AwgJmin.Value;
+            if (awgExtra.AwgJmax is >= 0) awgOption["jmax"] = awgExtra.AwgJmax.Value;
+            if (awgExtra.AwgS1 is >= 0) awgOption["s1"] = awgExtra.AwgS1.Value;
+            if (awgExtra.AwgS2 is >= 0) awgOption["s2"] = awgExtra.AwgS2.Value;
+            if (awgExtra.AwgS3 is >= 0) awgOption["s3"] = awgExtra.AwgS3.Value;
+            if (awgExtra.AwgS4 is >= 0) awgOption["s4"] = awgExtra.AwgS4.Value;
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgH1)) awgOption["h1"] = awgExtra.AwgH1.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgH2)) awgOption["h2"] = awgExtra.AwgH2.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgH3)) awgOption["h3"] = awgExtra.AwgH3.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgH4)) awgOption["h4"] = awgExtra.AwgH4.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgI1)) awgOption["i1"] = awgExtra.AwgI1;
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgI2)) awgOption["i2"] = awgExtra.AwgI2;
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgI3)) awgOption["i3"] = awgExtra.AwgI3;
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgI4)) awgOption["i4"] = awgExtra.AwgI4;
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgI5)) awgOption["i5"] = awgExtra.AwgI5;
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgHeaderProtectionKey)) awgOption["header-protection-key"] = awgExtra.AwgHeaderProtectionKey.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgContentPaddingAddition)) awgOption["content-padding-addition"] = awgExtra.AwgContentPaddingAddition.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgRekeyAfterTime)) awgOption["rekey-after-time"] = awgExtra.AwgRekeyAfterTime.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgRekeyTimeout)) awgOption["rekey-timeout"] = awgExtra.AwgRekeyTimeout.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgRejectAfterTime)) awgOption["reject-after-time"] = awgExtra.AwgRejectAfterTime.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgKeepaliveTimeout)) awgOption["keepalive-timeout"] = awgExtra.AwgKeepaliveTimeout.Trim();
+            if (!string.IsNullOrWhiteSpace(awgExtra.AwgMaxHandshakeAttempts)) awgOption["max-handshake-attempts"] = awgExtra.AwgMaxHandshakeAttempts.Trim();
+            if (awgExtra.AwgRandomTrailers == true) awgOption["random-trailers"] = true;
+            if (awgExtra.AwgDisableCookies == true) awgOption["disable-cookies"] = true;
+            if (awgOption.Count > 0)
+                proxy["amnezia-wg-option"] = awgOption;
+        }
+
         if (!string.IsNullOrEmpty(server.ProtoExtra.WgReserved))
         {
             var reserved = server.ProtoExtra.WgReserved.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

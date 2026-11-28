@@ -121,6 +121,10 @@ public static class CoreSelector
             case ShadowTLSServer { ProtoExtra.ShadowTlsVersion: 1 }:
                 return true;
 
+            // NaiveProxy 独占 sing-box（libcronet 随官方包自带，P3 实测）；MASQUE 需 sing-box ≥1.15 alpha（拍板 Q7）
+            case NaiveServer or MasqueServer:
+                return true;
+
             // HTTP 多值 header / 多值 ALPN / 指纹：sing-box 支持多值 headers（实测 S26）
             case HttpServer http when http.ProtoExtra.HttpHeaders != null:
             {
