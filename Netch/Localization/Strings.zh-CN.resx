@@ -1510,13 +1510,55 @@
   <data name="serverForm.hy2.upMbps" xml:space="preserve">
     <value>上行 Mbps</value>
   </data>
-  <data name="serverForm.port" xml:space="preserve">
+          <data name="serverForm.mieru.handshakeMode" xml:space="preserve">
+    <value>握手模式</value>
+  </data>
+<data name="serverForm.mieru.multiplexing" xml:space="preserve">
+    <value>多路复用</value>
+  </data>
+<data name="serverForm.mieru.password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+    <data name="serverForm.mieru.portRange" xml:space="preserve">
+    <value>端口范围</value>
+  </data>
+  <data name="serverForm.mieru.trafficPattern" xml:space="preserve">
+    <value>流量模式</value>
+  </data>
+<data name="serverForm.mieru.transport" xml:space="preserve">
+    <value>传输层</value>
+  </data>
+<data name="serverForm.mieru.username" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+<data name="serverForm.port" xml:space="preserve">
     <value>端口</value>
   </data>
   <data name="serverForm.remark" xml:space="preserve">
     <value>备注</value>
   </data>
-      <data name="serverForm.shadowtls.encryptMethod" xml:space="preserve">
+              <data name="serverForm.shadowquic.alpn" xml:space="preserve">
+    <value>ALPN</value>
+  </data>
+<data name="serverForm.shadowquic.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+<data name="serverForm.shadowquic.password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="serverForm.shadowquic.udpOverStream" xml:space="preserve">
+    <value>UDP over stream</value>
+  </data>
+<data name="serverForm.shadowquic.username" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+  <data name="serverForm.shadowquic.versions" xml:space="preserve">
+    <value>QUIC 版本</value>
+  </data>
+  <data name="serverForm.shadowquic.zeroRtt" xml:space="preserve">
+    <value>0-RTT</value>
+  </data>
+<data name="serverForm.shadowtls.encryptMethod" xml:space="preserve">
     <value>加密方式</value>
   </data>
   <data name="serverForm.shadowtls.host" xml:space="preserve">
@@ -1597,7 +1639,37 @@
   <data name="serverForm.trojan.tlsSecure" xml:space="preserve">
     <value>TLS 安全</value>
   </data>
-  <data name="serverForm.tuic.alpn" xml:space="preserve">
+          <data name="serverForm.trusttunnel.alpn" xml:space="preserve">
+    <value>ALPN</value>
+  </data>
+  <data name="serverForm.trusttunnel.cert" xml:space="preserve">
+    <value>PEM 证书</value>
+  </data>
+  <data name="serverForm.trusttunnel.healthCheck" xml:space="preserve">
+    <value>健康检查</value>
+  </data>
+<data name="serverForm.trusttunnel.host" xml:space="preserve">
+    <value>TLS SNI</value>
+  </data>
+  <data name="serverForm.trusttunnel.maxConnections" xml:space="preserve">
+    <value>最大连接数</value>
+  </data>
+    <data name="serverForm.trusttunnel.maxStreams" xml:space="preserve">
+    <value>最大流数</value>
+  </data>
+<data name="serverForm.trusttunnel.minStreams" xml:space="preserve">
+    <value>最小流数</value>
+  </data>
+<data name="serverForm.trusttunnel.password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="serverForm.trusttunnel.quic" xml:space="preserve">
+    <value>QUIC</value>
+  </data>
+<data name="serverForm.trusttunnel.username" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+<data name="serverForm.tuic.alpn" xml:space="preserve">
     <value>ALPN</value>
   </data>
   <data name="serverForm.tuic.congestionControl" xml:space="preserve">
