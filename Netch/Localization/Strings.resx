@@ -2470,4 +2470,7 @@
 <data name="modeEditor.summary.ref" xml:space="preserve"><value>{0} rule set(s)</value></data>
 <data name="kernel.ruleRefInlineExclusive" xml:space="preserve"><value>A route rule cannot mix rule set references and inline matchers; split it into two rules</value></data>
 <data name="settings.rulesets.movedHint" xml:space="preserve"><value>Rule set contents are now managed on the "Rule Sets" page</value></data>
+  <data name="vmess.muxNotice" xml:space="preserve">
+    <value>Enabling Mux limits this node to a custom Xray core; built-in mihomo and sing-box reject it</value>
+  </data>
 </root>

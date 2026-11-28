@@ -2469,4 +2469,7 @@
 <data name="modeEditor.summary.ref" xml:space="preserve"><value>{0} 个规则集</value></data>
 <data name="kernel.ruleRefInlineExclusive" xml:space="preserve"><value>路由规则不能同时引用规则集和手写规则，请拆成两条</value></data>
 <data name="settings.rulesets.movedHint" xml:space="preserve"><value>规则集内容已移至「规则编辑」页管理</value></data>
+  <data name="vmess.muxNotice" xml:space="preserve">
+    <value>开启后该节点只能经自定义 Xray 核心使用；内置 mihomo / sing-box 会报不支持</value>
+  </data>
 </root>

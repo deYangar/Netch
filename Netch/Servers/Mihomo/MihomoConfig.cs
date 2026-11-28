@@ -785,7 +785,10 @@ public static class MihomoConfig
         if (!required && !reality && security != "tls")
             return;
 
-        proxy[sniKey] = server.GetSni() ?? server.Hostname;
+        // 8.4：无显式 SNI 且连接目标被 Hosts 映射成 IP 时，SNI 用映射前的原始域名
+        proxy[sniKey] = server.GetSni() ?? (server.OriginalHostname is { } original && !IPAddress.TryParse(original, out _)
+            ? original
+            : server.Hostname);
         if (server is VMessServer or VLESSServer)
             proxy["tls"] = true;
 

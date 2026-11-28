@@ -953,7 +953,11 @@ public static class SingboxConfigUtils
             // sing-box 的 ech 字段需要 PEM 合法 configs；留痕字段生成时明确报错（实测 S08）
             throw new MessageException(I18N.T("kernel.echNotPreservable"));
 
-        var tls = BuildRequiredTls(server.GetSni() ?? serverName);
+        // 8.4：节点无显式 SNI 且连接目标被 Hosts 映射成 IP 时，SNI 用映射前的原始域名（上游 fallbackDomain 同款）
+        var sniSource = server.GetSni() ?? (server.OriginalHostname is { } original && !System.Net.IPAddress.TryParse(original, out _)
+            ? original
+            : serverName);
+        var tls = BuildRequiredTls(sniSource);
         tls.Insecure = server.GetAllowInsecure() ?? Global.Settings.V2RayConfig.AllowInsecure;
         var alpn = server.GetAlpn();
         if (alpn is { Count: > 0 })
