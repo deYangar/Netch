@@ -169,6 +169,8 @@ public static partial class ClashConfigParser
             EncryptMethod = NormalizeSsCipher(GetStr(map, "cipher")) ?? SSGlobal.EncryptMethods[4],
             Password = GetStr(map, "password") ?? ""
         };
+        if (GetBool(map, "udp-over-tcp") == true)
+            server.ProtoExtra.Uot = true;
 
         var plugin = GetStr(map, "plugin");
         var opts = GetMap(map, "plugin-opts");
@@ -259,6 +261,7 @@ public static partial class ClashConfigParser
             ServerName = GetStrOrNull(map, "servername")
         };
 
+        ReadCommonTls(map, server.ProtoExtra);
         MapV2RayTransport(server, map);
         return server;
     }
@@ -274,6 +277,11 @@ public static partial class ClashConfigParser
             ServerName = GetStrOrNull(map, "sni") ?? GetStrOrNull(map, "servername")
         };
 
+        ReadCommonTls(map, server.ProtoExtra);
+        ReadEch(map, server.ProtoExtra);
+        if (GetStrOrNull(map, "encryption") is { } encryption && encryption != "none")
+            server.ProtoExtra.VlessEncryption = encryption;
+
         MapV2RayTransport(server, map);
 
         // reality-opts 存在即 Reality（VLESS 独占，优先于 tls 字段）
@@ -281,10 +289,33 @@ public static partial class ClashConfigParser
         {
             server.RealityPublicKey = GetStr(reality, "public-key");
             server.RealityShortId = GetStr(reality, "short-id");
+            if (GetStr(reality, "spiderX") is { } spider)
+                server.ProtoExtra.SpiderX = spider;
             server.TLSSecureType = "reality";
         }
 
         return server;
+    }
+
+    /// <summary>通用 TLS 增量字段（阶段 8）：alpn / skip-cert-verify（§3.4 第 9 条：无法等价映射的告警保留）</summary>
+    private static void ReadCommonTls(Dictionary<object, object?> map, ProtocolExtra extra)
+    {
+        if (GetStrOrNull(map, "alpn") is { } alpn)
+            extra.Alpn = alpn;
+        if (GetBool(map, "skip-cert-verify") is { } skip)
+            extra.AllowInsecure = skip;
+    }
+
+    /// <summary>ECH（ech-opts）：mihomo 无法保真（跟随上游），字段留痕保留、生成侧明确报错</summary>
+    private static void ReadEch(Dictionary<object, object?> map, ProtocolExtra extra)
+    {
+        if (GetMap(map, "ech-opts") is not { } ech)
+            return;
+
+        if (GetStr(ech, "config") is { } config)
+            extra.EchConfigList = config;
+        if (GetBool(ech, "force-query") == true)
+            extra.EchForceQuery = "force";
     }
 
     /// <summary>
@@ -339,17 +370,42 @@ public static partial class ClashConfigParser
 
     private static TrojanServer MapTrojan(Dictionary<object, object?> map)
     {
-        // Netch Trojan 模型无传输层字段：Clash trojan 的 network: ws/grpc 留痕忽略
-        var network = GetStr(map, "network");
-        if (network != null && network != "tcp")
-            Log.Warning("Clash trojan node {Remark} network \"{Network}\" is not supported, ignored", GetStr(map, "name"), network);
-
-        return new TrojanServer
+        var server = new TrojanServer
         {
             Password = GetStr(map, "password") ?? "",
             Host = GetStrOrNull(map, "sni"),
-            TLSSecureType = "tls"
+            TLSSecureType = GetBool(map, "tls") == false ? "none" : "tls"
         };
+
+        // 阶段 8：Trojan 传输层（network: ws/grpc；h2 → sing-box）
+        var network = GetStr(map, "network");
+        switch (network)
+        {
+            case null or "tcp":
+                break;
+            case "ws":
+                server.TransferProtocol = "ws";
+                var wsOpts = GetMap(map, "ws-opts");
+                server.Path = GetStr(wsOpts, "path") ?? "/";
+                server.RequestHost = GetHeadersHost(wsOpts);
+                break;
+            case "grpc":
+                server.TransferProtocol = "grpc";
+                server.Path = GetStrOrNull(GetMap(map, "grpc-opts"), "grpc-service-name");
+                break;
+            case "h2":
+                server.TransferProtocol = "h2";
+                var h2Opts = GetMap(map, "h2-opts");
+                server.RequestHost = GetScalar(h2Opts, "host");
+                server.Path = GetStr(h2Opts, "path") ?? "/";
+                break;
+            default:
+                Log.Warning("Clash trojan node {Remark} network \"{Network}\" is not supported, ignored", GetStr(map, "name"), network);
+                break;
+        }
+
+        ReadCommonTls(map, server.ProtoExtra);
+        return server;
     }
 
     private static Hysteria2Server MapHysteria2(Dictionary<object, object?> map)
@@ -363,9 +419,29 @@ public static partial class ClashConfigParser
             DownMbps = ParseBandwidth(GetStr(map, "down"))
         };
 
-        // Clash obfs: salamander（唯一取值）；obfs-password 缺失时 sing-box 侧空混淆
-        if (GetStr(map, "obfs") == "salamander")
+        // 端口跳跃与跳频（阶段 8 增量；hop-interval-max/bbr-profile mihomo 不支持，调度进 sing-box）
+        if (GetStrOrNull(map, "ports") is { } ports)
+            server.Ports = ports;
+        if (GetStrOrNull(map, "hop-interval") is { } hopInterval)
+            server.HopInterval = hopInterval;
+
+        var extra = server.ProtoExtra;
+        extra.HopIntervalMax = GetStrOrNull(map, "hop-interval-max");
+        extra.BbrProfile = GetStrOrNull(map, "bbr-profile");
+        ReadCommonTls(map, extra);
+
+        // Clash obfs: salamander / gecko（gecko 带 min/max packet size）
+        var obfs = GetStr(map, "obfs");
+        if (obfs == "salamander" || obfs == "gecko")
+        {
             server.ObfsPassword = GetStrOrNull(map, "obfs-password");
+            if (obfs == "gecko")
+            {
+                extra.Obfs = "gecko";
+                extra.GeckoMinPacketSize = GetStrOrNull(map, "obfs-min-packet-size");
+                extra.GeckoMaxPacketSize = GetStrOrNull(map, "obfs-max-packet-size");
+            }
+        }
 
         return server;
     }
@@ -396,22 +472,31 @@ public static partial class ClashConfigParser
         if (GetList(map, "alpn") is { Count: > 0 } alpn)
             server.Alpn = string.Join(",", alpn.Where(a => a != null));
 
+        server.ReduceRtt = GetBool(map, "reduce-rtt");
+        server.DisableSni = GetBool(map, "disable-sni");
+
         return server;
     }
 
     private static Socks5Server MapSocks5(Dictionary<object, object?> map)
     {
-        return new Socks5Server
+        var server = new Socks5Server
         {
             Username = GetStrOrNull(map, "username"),
             Password = GetStrOrNull(map, "password")
         };
+        if (GetBool(map, "udp-over-tcp") == true)
+            server.ProtoExtra.Uot = true;
+        return server;
     }
 
     private static WireGuardServer MapWireGuard(Dictionary<object, object?> map)
     {
-        if (GetList(map, "reserved") is { Count: > 0 })
-            Log.Warning("Clash wireguard node {Remark} reserved bytes are not supported, ignored", GetStr(map, "name"));
+        var server = new WireGuardServer();
+
+        // reserved 保留（阶段 8，原「留痕忽略」翻案）：3 个 0-255 值
+        if (GetList(map, "reserved") is { Count: > 0 } reserved)
+            server.ProtoExtra.WgReserved = string.Join(",", reserved.Select(r => r?.ToString() ?? ""));
 
         var addresses = new List<string>();
         foreach (var key in new[] { "ip", "ipv6" })
@@ -424,33 +509,46 @@ public static partial class ClashConfigParser
             }
         }
 
-        return new WireGuardServer
-        {
-            PrivateKey = GetStr(map, "private-key") ?? "",
-            PeerPublicKey = GetStr(map, "public-key") ?? "",
-            PreSharedKey = GetStrOrNull(map, "preshared-key"),
-            LocalAddresses = addresses.Count > 0 ? string.Join(",", addresses) : "172.16.0.2",
-            MTU = GetInt(map, "mtu") ?? 1420
-        };
+        server.PrivateKey = GetStr(map, "private-key") ?? "";
+        server.PeerPublicKey = GetStr(map, "public-key") ?? "";
+        server.PreSharedKey = GetStrOrNull(map, "preshared-key");
+        server.LocalAddresses = addresses.Count > 0 ? string.Join(",", addresses) : "172.16.0.2";
+        server.MTU = GetInt(map, "mtu") ?? 1420;
+        return server;
     }
 
     private static SSHServer MapSSH(Dictionary<object, object?> map)
     {
-        return new SSHServer
+        var server = new SSHServer
         {
             User = GetStr(map, "username") ?? "root",
             Password = GetStr(map, "password") ?? "",
             PrivateKey = GetStr(map, "private-key") ?? ""
         };
+        if (GetStrOrNull(map, "private-key-passphrase") is { } passphrase)
+            server.ProtoExtra.SshPrivateKeyPassphrase = passphrase;
+        if (GetList(map, "host-key-algorithms") is { Count: > 0 } algorithms)
+            server.ProtoExtra.SshHostKeyAlgorithms = string.Join(",", algorithms.Where(a => a != null));
+        if (GetStrOrNull(map, "client-version") is { } clientVersion)
+            server.ProtoExtra.SshClientVersion = clientVersion;
+        return server;
     }
 
     private static AnytlsServer MapAnytls(Dictionary<object, object?> map)
     {
-        return new AnytlsServer
+        var server = new AnytlsServer
         {
             Password = GetStr(map, "password") ?? "",
             Host = GetStrOrNull(map, "sni")
         };
+
+        // 阶段 8 增量：alpn / skip-cert-verify / idle-session 三项（mesl 订阅全带前两项，实测 E14）
+        ReadCommonTls(map, server.ProtoExtra);
+        var extra = server.ProtoExtra;
+        extra.AnyTlsIdleSessionCheckIntervalSeconds = GetInt(map, "idle-session-check-interval");
+        extra.AnyTlsIdleSessionTimeoutSeconds = GetInt(map, "idle-session-timeout");
+        extra.AnyTlsMinIdleSession = GetInt(map, "min-idle-session");
+        return server;
     }
 
     #endregion

@@ -299,6 +299,24 @@ public class SingboxOutbound
     [JsonPropertyName("obfs")]
     public SingboxHysteria2Obfs? Obfs { get; set; }
 
+    [JsonPropertyName("server_ports")]
+    public string? ServerPorts { get; set; }
+
+    [JsonPropertyName("hop_interval")]
+    public int? HopInterval { get; set; }
+
+    [JsonPropertyName("hop_interval_max")]
+    public int? HopIntervalMax { get; set; }
+
+    [JsonPropertyName("bbr_profile")]
+    public string? BbrProfile { get; set; }
+
+    [JsonPropertyName("zero_rtt_handshake")]
+    public bool ZeroRttHandshake { get; set; }
+
+    [JsonPropertyName("udp_over_tcp")]
+    public bool UdpOverTcp { get; set; }
+
     [JsonPropertyName("method")]
     public string? Method { get; set; }
 
@@ -394,6 +412,13 @@ public class SingboxHysteria2Obfs
 
     [JsonPropertyName("password")]
     public string Password { get; set; } = "";
+
+    /// <summary>gecko 混淆包长（阶段 8；null 时不写入）</summary>
+    [JsonPropertyName("min_packet_size")]
+    public int? MinPacketSize { get; set; }
+
+    [JsonPropertyName("max_packet_size")]
+    public int? MaxPacketSize { get; set; }
 }
 
 public class SingboxTls

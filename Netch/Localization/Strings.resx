@@ -1020,7 +1020,13 @@
   <data name="home.server.title" xml:space="preserve">
     <value>Servers</value>
   </data>
-  <data name="kernel.invalidDnsServer0" xml:space="preserve">
+    <data name="kernel.customCertNotSupported" xml:space="preserve">
+    <value>The built-in kernels do not support custom PEM certificates on this node</value>
+  </data>
+  <data name="kernel.echNotPreservable" xml:space="preserve">
+    <value>The built-in sing-box kernel cannot preserve this custom ECH configuration</value>
+  </data>
+<data name="kernel.invalidDnsServer0" xml:space="preserve">
     <value>Invalid DNS server "{0}"</value>
   </data>
   <data name="kernel.serverHostnameResolveFailed0" xml:space="preserve">
@@ -1232,7 +1238,10 @@
   <data name="mihomo.checkTimeout" xml:space="preserve">
     <value>The mihomo configuration check timed out.</value>
   </data>
-  <data name="mihomo.grpcHostNotSupported" xml:space="preserve">
+    <data name="mihomo.echNotPreservable" xml:space="preserve">
+    <value>The built-in mihomo kernel cannot preserve this custom ECH configuration</value>
+  </data>
+<data name="mihomo.grpcHostNotSupported" xml:space="preserve">
     <value>mihomo does not support a gRPC camouflage host on this node. Update the server transport.</value>
   </data>
   <data name="mihomo.hasExited" xml:space="preserve">
@@ -1241,7 +1250,10 @@
   <data name="mihomo.hopIntervalTooShort" xml:space="preserve">
     <value>Hop interval must be at least 5 seconds.</value>
   </data>
-  <data name="mihomo.missingUuid0" xml:space="preserve">
+    <data name="mihomo.hysteriaIncrementalNotSupported" xml:space="preserve">
+    <value>mihomo does not support these Hysteria2 incremental options; this node is routed to sing-box</value>
+  </data>
+<data name="mihomo.missingUuid0" xml:space="preserve">
     <value>The {0} node is missing a UUID.</value>
   </data>
   <data name="mihomo.nodeTypeNotSupported0" xml:space="preserve">
@@ -1286,13 +1298,19 @@
   <data name="mihomo.v2rayMuxNotSupported" xml:space="preserve">
     <value>Legacy V2Ray Mux is not supported by the built-in kernels. Bind a custom Xray core to this node (Settings), or turn Mux off</value>
   </data>
-  <data name="mihomo.wgInvalidAddress" xml:space="preserve">
+    <data name="mihomo.vlessEncryptionNotSupported" xml:space="preserve">
+    <value>The built-in kernels do not support this VLESS encryption value; bind a custom Xray core to this node</value>
+  </data>
+<data name="mihomo.wgInvalidAddress" xml:space="preserve">
     <value>The WireGuard local interface address is invalid.</value>
   </data>
   <data name="mihomo.wgMissingAddress" xml:space="preserve">
     <value>The WireGuard node is missing a local interface address.</value>
   </data>
-  <data name="mihomo.xhttpOnlyVless" xml:space="preserve">
+    <data name="mihomo.wgReservedInvalid" xml:space="preserve">
+    <value>WireGuard reserved must contain three values between 0 and 255</value>
+  </data>
+<data name="mihomo.xhttpOnlyVless" xml:space="preserve">
     <value>mihomo only takes VLESS xhttp servers; this node is routed to Xray.</value>
   </data>
 <data name="modeEditor.addRule" xml:space="preserve">

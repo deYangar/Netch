@@ -308,6 +308,7 @@ public static class MihomoConfig
                 proxy["type"] = "socks5";
                 if (!string.IsNullOrEmpty(socks5.Username)) proxy["username"] = socks5.Username;
                 if (!string.IsNullOrEmpty(socks5.Password)) proxy["password"] = socks5.Password;
+                if (socks5.ProtoExtra.Uot == true) proxy["udp-over-tcp"] = true;
                 break;
 
             case ShadowsocksServer ss:
@@ -344,11 +345,17 @@ public static class MihomoConfig
                 proxy["password"] = tuic.Password;
                 proxy["udp-relay-mode"] = tuic.UdpRelayMode;
                 proxy["congestion-controller"] = tuic.CongestionControl;
+                if (tuic.ReduceRtt == true) proxy["reduce-rtt"] = true;
+                if (tuic.DisableSni == true) proxy["disable-sni"] = true;
                 break;
 
             case AnytlsServer anytls:
                 ConfigureTls(proxy, anytls, "sni", required: true);
                 proxy["password"] = anytls.Password;
+                var anyExtra = anytls.ProtoExtra;
+                if (anyExtra.AnyTlsIdleSessionCheckIntervalSeconds is { } checkInterval) proxy["idle-session-check-interval"] = checkInterval;
+                if (anyExtra.AnyTlsIdleSessionTimeoutSeconds is { } idleTimeout) proxy["idle-session-timeout"] = idleTimeout;
+                if (anyExtra.AnyTlsMinIdleSession is { } minIdle) proxy["min-idle-session"] = minIdle;
                 break;
 
             case SSHServer ssh:
@@ -414,6 +421,12 @@ public static class MihomoConfig
                 proxy["uuid"] = Guid.TryParse(vless.UserID, out var id) ? id.ToString() : vless.UserID.GenerateUUIDv5();
                 if (!string.IsNullOrEmpty(vless.GetFlow()))
                     proxy["flow"] = vless.Flow;
+                if (!string.IsNullOrEmpty(vless.ProtoExtra.VlessEncryption) && vless.ProtoExtra.VlessEncryption != "none")
+                    // 后量子 encryption mihomo 不认（实测 E2 #48 拒绝）；调度已进 Xray，这里防御
+                    throw new MessageException(I18N.T("mihomo.vlessEncryptionNotSupported"));
+                if (!string.IsNullOrEmpty(vless.ProtoExtra.EchConfigList))
+                    // mihomo 的 ech-opts 无法保真 ECH 配置（实测 #56 校验放行但运行未验证，跟随上游抛）
+                    throw new MessageException(I18N.T("mihomo.echNotPreservable"));
                 break;
             }
 
@@ -436,6 +449,7 @@ public static class MihomoConfig
         {
             VLESSServer { Path: { } p } => string.IsNullOrEmpty(p) ? "/" : p,
             VMessServer { Path: { } p } => string.IsNullOrEmpty(p) ? "/" : p,
+            TrojanServer { Path: { } tp } => string.IsNullOrEmpty(tp) ? "/" : tp,
             _ => "/"
         };
         var authority = $"{ProxyUriHost(server.Hostname)}:{server.Port}";
@@ -447,18 +461,28 @@ public static class MihomoConfig
                 break;
 
             case "ws":
+            case "httpupgrade":
                 proxy["network"] = "ws";
+                var httpupgrade = network == "httpupgrade";
+                var defaultHost = httpupgrade && server.GetTlsSecurity() is "tls" or "reality"
+                    ? !string.IsNullOrEmpty(server.GetSni()) ? server.GetSni()! : server.Hostname
+                    : authority;
                 var ws = new Dictionary<string, object?>
                 {
                     ["path"] = path,
-                    ["headers"] = new Dictionary<string, string> { ["Host"] = string.IsNullOrEmpty(host) ? authority : host }
+                    ["headers"] = new Dictionary<string, string> { ["Host"] = string.IsNullOrEmpty(host) ? defaultHost : host }
                 };
-                var earlyData = path.IndexOf("?ed=", StringComparison.Ordinal);
-                if (earlyData >= 0 && int.TryParse(path[(earlyData + 4)..], out var size) && size > 0)
+                if (httpupgrade)
+                    ws["v2ray-http-upgrade"] = true;
+                else
                 {
-                    ws["path"] = path[..earlyData];
-                    ws["max-early-data"] = size;
-                    ws["early-data-header-name"] = "Sec-WebSocket-Protocol";
+                    var earlyData = path.IndexOf("?ed=", StringComparison.Ordinal);
+                    if (earlyData >= 0 && int.TryParse(path[(earlyData + 4)..], out var size) && size > 0)
+                    {
+                        ws["path"] = path[..earlyData];
+                        ws["max-early-data"] = size;
+                        ws["early-data-header-name"] = "Sec-WebSocket-Protocol";
+                    }
                 }
 
                 proxy["ws-opts"] = ws;
@@ -482,6 +506,7 @@ public static class MihomoConfig
                 {
                     VMessServer { Path: { } gp } when gp.Length > 0 => gp,
                     VLESSServer { Path: { } vp } when vp.Length > 0 => vp,
+                    TrojanServer { Path: { } tp2 } when tp2.Length > 0 => tp2,
                     _ => ""
                 } };
                 break;
@@ -576,6 +601,11 @@ public static class MihomoConfig
         proxy["type"] = "ss";
         proxy["cipher"] = server.EncryptMethod;
         proxy["password"] = server.Password;
+        if (server.ProtoExtra.Uot == true)
+        {
+            proxy["udp-over-tcp"] = true;
+            proxy["udp-over-tcp-version"] = 2;
+        }
 
         var plugin = server.Plugin?.Trim();
         var options = server.PluginOption?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
@@ -644,18 +674,48 @@ public static class MihomoConfig
         if (!string.IsNullOrEmpty(server.PreSharedKey))
             proxy["pre-shared-key"] = server.PreSharedKey;
         proxy["mtu"] = server.MTU > 0 ? server.MTU : 1280;
+        if (!string.IsNullOrEmpty(server.ProtoExtra.WgReserved))
+        {
+            var reserved = server.ProtoExtra.WgReserved.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (reserved.Length != 3 || reserved.Any(value => !byte.TryParse(value, out _)))
+                throw new MessageException(I18N.T("mihomo.wgReservedInvalid"));
+            proxy["reserved"] = reserved.Select(int.Parse).ToArray();
+        }
     }
 
     private static void ConfigureHysteria(Dictionary<string, object?> proxy, Hysteria2Server server)
     {
-        // 增量选项（hop-interval-max/bbr-profile）阶段 8 才有字段；有 ports 时 interval 必须 ≥5s（实测 #3 放行但运行时钳制）
+        var extra = server.ProtoExtra;
+        if (!string.IsNullOrEmpty(extra.HopIntervalMax) || !string.IsNullOrEmpty(extra.BbrProfile))
+            // mihomo 静默丢未知字段（实测 E1 #4/#8），增量选项必须主程序侧拦——调度已进 sing-box，这里防御
+            throw new MessageException(I18N.T("mihomo.hysteriaIncrementalNotSupported"));
+
         proxy["password"] = server.Password;
         if (server.UpMbps > 0) proxy["up"] = $"{server.UpMbps} Mbps";
         if (server.DownMbps > 0) proxy["down"] = $"{server.DownMbps} Mbps";
+
+        if (!string.IsNullOrEmpty(server.Ports))
+        {
+            proxy["ports"] = string.Join(",", server.Ports.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => x.Replace(':', '-')));
+            var interval = server.HopInterval;
+            proxy["hop-interval"] = string.IsNullOrEmpty(interval)
+                ? "5"
+                : int.TryParse(interval, out var seconds) && seconds >= 5
+                    ? seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    : throw new MessageException(I18N.T("mihomo.hopIntervalTooShort"));
+        }
+
         if (!string.IsNullOrEmpty(server.ObfsPassword))
         {
-            proxy["obfs"] = "salamander";
+            var obfsType = string.Equals(extra.Obfs, "gecko", StringComparison.OrdinalIgnoreCase) ? "gecko" : "salamander";
+            proxy["obfs"] = obfsType;
             proxy["obfs-password"] = server.ObfsPassword;
+            if (obfsType == "gecko")
+            {
+                if (int.TryParse(extra.GeckoMinPacketSize, out var min)) proxy["obfs-min-packet-size"] = min;
+                if (int.TryParse(extra.GeckoMaxPacketSize, out var max)) proxy["obfs-max-packet-size"] = max;
+            }
         }
     }
 
@@ -677,11 +737,7 @@ public static class MihomoConfig
         if (alpn is { Count: > 0 })
             proxy["alpn"] = alpn;
 
-        var fingerprint = server switch
-        {
-            VLESSServer { Fingerprint: { } fp } => fp,
-            _ => null
-        };
+        var fingerprint = server.GetFingerprint();
 
         if (reality)
         {
@@ -704,13 +760,21 @@ public static class MihomoConfig
 
     private static void ConfigureSsh(Dictionary<string, object?> proxy, SSHServer server)
     {
-        // mihomo 不支持自定义 client version（上游同款拒绝；该节点调度进 sing-box）
+        if (!string.IsNullOrEmpty(server.ProtoExtra.SshClientVersion))
+            // mihomo 不支持自定义 client version（上游同款拒绝；该节点调度进 sing-box）
+            throw new MessageException(I18N.T("mihomo.sshClientVersionNotSupported"));
+
         proxy["type"] = "ssh";
         proxy["username"] = server.User;
         if (!string.IsNullOrEmpty(server.Password))
             proxy["password"] = server.Password;
         if (!string.IsNullOrEmpty(server.PrivateKey))
             proxy["private-key"] = server.PrivateKey;
+        if (!string.IsNullOrEmpty(server.ProtoExtra.SshPrivateKeyPassphrase))
+            proxy["private-key-passphrase"] = server.ProtoExtra.SshPrivateKeyPassphrase;
+        if (!string.IsNullOrEmpty(server.ProtoExtra.SshHostKeyAlgorithms))
+            proxy["host-key-algorithms"] = server.ProtoExtra.SshHostKeyAlgorithms
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     /// <summary>IPv6 安全的 host 提取（上游 ProxyUri.Host 同款；阶段 8 随 ProxyUri 工具类统一）</summary>
