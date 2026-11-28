@@ -191,6 +191,9 @@ public class Setting
 
     public V2rayConfig V2RayConfig { get; set; } = new();
 
+    /// <summary>按协议绑定的自定义内核（阶段 9）</summary>
+    public List<CustomCore> CustomCores { get; set; } = new();
+
     /// <summary>
     ///     代理内核配置
     /// </summary>

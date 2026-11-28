@@ -7,6 +7,7 @@ using Netch.Models.Modes.ProcessMode;
 using Netch.Models.Modes.TunMode;
 using Netch.Services;
 using Netch.Servers.Mihomo;
+using Netch.Utils;
 
 namespace Netch.Servers;
 
@@ -27,7 +28,7 @@ public enum CoreKind
 /// <param name="Kind">选中的内核</param>
 /// <param name="ReasonKey">非默认判定原因的词条键（如回落原因）；空串 = 默认决策无特殊原因</param>
 /// <param name="Downgraded">kind 与模式/节点理想内核不一致（回落失败保持原判等）</param>
-public sealed record CoreDecision(CoreKind Kind, string ReasonKey = "", bool Downgraded = false);
+public sealed record CoreDecision(CoreKind Kind, string ReasonKey = "", bool Downgraded = false, Netch.Models.CustomCore? CustomCore = null);
 
 /// <summary>
 ///     内核路由策略（2026-10-31 拍板去手选，全自动；2026-11-29 起跟随上游三核）。
@@ -196,8 +197,53 @@ public static class CoreSelector
     /// </summary>
     public static CoreDecision Decide(Server primary, Mode? mode)
     {
-        // S1: ExternalCliServer → ExternalCli（阶段 9）
-        // S2: 自定义内核解析链（阶段 9）
+        // S1: ExternalCliServer → ExternalCli
+        if (primary is ExternalCliServer)
+        {
+            var cliDecision = new CoreDecision(CoreKind.ExternalCli);
+            Log.Debug("Core decision: {Kind}", cliDecision.Kind);
+            return cliDecision;
+        }
+
+        // S2: 自定义内核解析链（节点级 → 订阅级 → 协议默认；__builtin__ 表示强制内置）
+        var customCore = CustomCoreHelper.ResolveForServer(primary);
+        var forcedBuiltin = CustomCoreHelper.IsBuiltInCoreId(primary.ProtoExtra.CustomCoreId);
+        if (customCore != null && !forcedBuiltin)
+        {
+            // decision.Kind 取自启动模式（MihomoConfig→Mihomo 等，方案 9.3）；数据面闸门按此 Kind 正常跑
+            var customKind = customCore.Mode switch
+            {
+                CustomCoreMode.MihomoConfig => CoreKind.Mihomo,
+                CustomCoreMode.SingboxConfig => CoreKind.Singbox,
+                CustomCoreMode.XrayConfig => CoreKind.Xray,
+                CustomCoreMode.CliArguments => CoreKind.ExternalCli,
+                _ => CoreKind.Singbox
+            };
+
+            var customReason = "";
+            var customDowngraded = false;
+            if (mode is TunMode && customKind != CoreKind.Singbox)
+            {
+                // TUN 恒 sing-box：*Config 模式换的只是二进制，配置生成能力同内置——回落安全
+                if (customKind is CoreKind.Mihomo or CoreKind.Xray)
+                {
+                    customKind = CoreKind.Singbox;
+                    customReason = "core.fallback.tunNeedsSingbox";
+                }
+                else
+                {
+                    customDowngraded = true;
+                    customReason = "core.fallback.tunNeedsSingbox";
+                }
+            }
+
+            var customDecision = new CoreDecision(customKind, customReason, customDowngraded, customCore);
+            if (customDecision.ReasonKey.Length > 0)
+                Log.Information("Core decision: {Kind} ({Reason}) custom={Name}", customDecision.Kind, customDecision.ReasonKey, customCore.Name);
+            else
+                Log.Debug("Core decision: {Kind} custom={Name}", customDecision.Kind, customCore.Name);
+            return customDecision;
+        }
 
         var kind = Select(primary);
         var reason = "";
@@ -260,8 +306,12 @@ public static class CoreSelector
     ///     禁用检查 + 实例化（S6）。资源禁用抛 external.kernelBlocked0；内核文件缺失由
     ///     阶段 2 的 EnvironmentChecker 预检（Guard 启动兜底报错仍在）
     /// </summary>
-    public static IServerController CreateController(CoreDecision decision)
+    public static IServerController CreateController(CoreDecision decision, Server? server = null)
     {
+        // ExternalCli：查用户自己的可执行文件（阶段 2 的 EnvironmentChecker 接口预留在此落地）
+        if (decision.Kind == CoreKind.ExternalCli)
+            return CreateExternalCliController(decision, server);
+
         var resourceKey = decision.Kind switch
         {
             CoreKind.Singbox => "kernel.singbox",
@@ -273,14 +323,51 @@ public static class CoreSelector
         if (resourceKey != null && IsResourceDisabled(resourceKey))
             throw new MessageException(I18N.TF("external.kernelBlocked0", DisplayName(decision.Kind)));
 
+        // 自定义核心（*Config 模式）：换的只是二进制，配置生成/观测接口与内置一致（方案 9.1）；
+        // 生成器的「不支持即抛」是内核能力边界，不因自定义而放开（上游同款）
+        var customPath = decision.CustomCore?.ExecutablePath;
         return decision.Kind switch
         {
-            CoreKind.Singbox => new SingboxController(),
-            CoreKind.Xray => new XrayController(),
-            CoreKind.Mihomo => new MihomoController(),
-            // 阶段 9 接入 ExternalCliController
+            CoreKind.Singbox => new SingboxController(customPath),
+            CoreKind.Xray => new XrayController(customPath),
+            CoreKind.Mihomo => new MihomoController(customPath),
             _ => throw new MessageException(I18N.TF("controller.serverType0NotSupported", decision.Kind.ToString()))
         };
+    }
+
+    /// <summary>ExternalCli 控制器：CliArguments 模式的参数模板渲染 + 轮询 SOCKS5 握手</summary>
+    private static IServerController CreateExternalCliController(CoreDecision decision, Server? server)
+    {
+        var custom = decision.CustomCore;
+        if (server is ExternalCliServer cli)
+        {
+            // ExternalCli 节点本体：ProtoExtra.CliExecutable/CliArguments
+            var executable = CustomCoreHelper.ResolveExecutablePath(cli.ProtoExtra.CliExecutable);
+            return new ExternalCli.ExternalCliController(executable, cli.ProtoExtra.CliArguments ?? "");
+        }
+
+        if (custom == null)
+            throw new MessageException(I18N.TF("controller.serverType0NotSupported", "ExternalCli"));
+
+        // 普通节点 + CliArguments 模式的自定义核心
+        var exe = CustomCoreHelper.ResolveExecutablePath(custom.ExecutablePath);
+        var arguments = custom.ArgumentsTemplate;
+        if (custom.ConfigTemplate.Length > 0)
+        {
+            // 配置模板落临时文件（{config_file} 占位渲染路径）；用完即删由控制器 StopAsync 链路负责
+            var ext = CustomCoreHelper.NormalizeConfigExtension(custom.ConfigFileExtension);
+            var configPath = Path.Combine(Global.NetchDir, "data", $"custom-core-{Guid.NewGuid():N}{ext}");
+            var rendered = CustomCoreHelper.RenderConfigTemplate(custom.ConfigTemplate, ext, server!, Global.Settings.LocalAddress, Global.Settings.LocalAddress, Global.Settings.Socks5LocalPort);
+            Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
+            File.WriteAllText(configPath, rendered);
+            arguments = CustomCoreHelper.RenderArguments(arguments, server!, server!.Hostname, Global.Settings.LocalAddress, Global.Settings.Socks5LocalPort, configPath);
+        }
+        else
+        {
+            arguments = CustomCoreHelper.RenderArguments(arguments, server!, server?.Hostname ?? "", Global.Settings.LocalAddress, Global.Settings.Socks5LocalPort);
+        }
+
+        return new ExternalCli.ExternalCliController(exe, arguments);
     }
 
     /// <summary>测速分桶用（阶段 7）：节点测速时用哪个内核实例</summary>

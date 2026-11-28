@@ -120,6 +120,9 @@ public static class Configuration
         if (!settings.DelayTestUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
             !settings.DelayTestUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             settings.DelayTestUrl = Setting.DefaultDelayTestUrl;
+
+        // 自定义内核加载归一（阶段 9）：坏条目清除、ID/模式/模板归一、协议默认互斥
+        CustomCoreHelper.NormalizeAll(settings);
     }
 
     /// <summary>

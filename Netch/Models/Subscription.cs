@@ -34,4 +34,7 @@ public class Subscription
     ///     Sparkle js 覆写改 proxies[].server 的等价语义；原始域名持久保留，改映射停→启即生效（无需更新订阅）
     /// </summary>
     public Dictionary<string, string> Hosts { get; set; } = new();
+
+    /// <summary>订阅级自定义内核绑定（阶段 9；节点级优先于订阅级，订阅更新不丢——回填逻辑见 SubscriptionUtil）</summary>
+    public string? CustomCoreId { get; set; }
 }

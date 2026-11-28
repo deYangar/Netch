@@ -801,6 +801,33 @@
   <data name="core.fallback.unsupportedRules" xml:space="preserve">
     <value>mode uses sniff-protocol rules or remote .srs rule sets (handled by sing-box)</value>
   </data>
+    <data name="customCore.argumentsRequired" xml:space="preserve">
+    <value>Arguments template is required for CLI-arguments mode</value>
+  </data>
+        <data name="customCore.cliExited0" xml:space="preserve">
+    <value>The external CLI exited with code {0}</value>
+  </data>
+<data name="customCore.cliSocksTimeout" xml:space="preserve">
+    <value>The external CLI did not open a local SOCKS5 port in time</value>
+  </data>
+<data name="customCore.configFilePlaceholderRequired" xml:space="preserve">
+    <value>A config template is set but arguments do not reference {config_file}</value>
+  </data>
+<data name="customCore.configTemplateRequired" xml:space="preserve">
+    <value>Arguments reference {config_file} but no config template is set</value>
+  </data>
+<data name="customCore.executableRequired" xml:space="preserve">
+    <value>Set the executable path</value>
+  </data>
+    <data name="customCore.modeUnsupported" xml:space="preserve">
+    <value>This start mode is not available for the selected protocol</value>
+  </data>
+<data name="customCore.nameRequired" xml:space="preserve">
+    <value>Set a name for this custom core</value>
+  </data>
+  <data name="customCore.notExternalCli" xml:space="preserve">
+    <value>This server is not an External CLI node</value>
+  </data>
 <data name="env.actionOpenDirectory" xml:space="preserve">
     <value>Open directory</value>
   </data>
