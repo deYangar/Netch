@@ -765,6 +765,9 @@
   <data name="controller.serverType0NotSupported" xml:space="preserve">
     <value>Server type {0} is no longer supported</value>
   </data>
+  <data name="controller.kernel0NoRouteRules" xml:space="preserve">
+    <value>The current kernel does not support routing rules. Switch to a server the sing-box kernel can express, or clear the rules of this mode</value>
+  </data>
   <data name="controller.starting0" xml:space="preserve">
     <value>Starting {0}</value>
   </data>
@@ -920,6 +923,9 @@
   </data>
   <data name="main.downloadedFileHasWrongHash" xml:space="preserve">
     <value>The downloaded file has the wrong hash</value>
+  </data>
+  <data name="main.kernelDnsNotTakenOver" xml:space="preserve">
+    <value>DNS not taken over</value>
   </data>
   <data name="main.kernelExitedUnexpectedlyRestarting0" xml:space="preserve">
     <value>Kernel exited unexpectedly, restarting ({0}/{1})</value>

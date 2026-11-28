@@ -458,8 +458,11 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(TrafficVisible));
         OnPropertyChanged(nameof(DirectSpeedVisible));
 
-        // 内核指示（顶栏）：运行中显示控制器名 + 健康点
-        KernelIndicator = MainController.ServerController?.Name ?? string.Empty;
+        // 内核指示（顶栏）：运行中显示控制器名 + 健康点；DNS 未被内核接管时追加显式标记
+        var kernelName = MainController.ServerController?.Name ?? string.Empty;
+        if (State is State.Started or State.Degraded && MainController.DnsNotTakenOver)
+            kernelName += $" · {I18N.T("main.kernelDnsNotTakenOver")}";
+        KernelIndicator = kernelName;
         KernelHealthy = State is State.Started or State.Degraded;
     }
 

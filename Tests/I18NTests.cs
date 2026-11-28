@@ -85,8 +85,17 @@ public class I18NTests
             ".yaml", ".yml", ".md", ".xml", ".cs", ".xaml", ".resx", ".bak", ".zip", ".7z",
             ".csproj", ".sln", ".config", ".ini"
         };
-        // 非 i18n 的点分小写串（外部服务地址等），新增时在此登记
-        var notI18n = new HashSet<string> { "stun.syncthing.net" };
+        // 非 i18n 的点分小写串（外部服务地址、内核名、内置域名等），新增时在此登记
+        var notI18n = new HashSet<string>
+        {
+            "stun.syncthing.net",
+            "kernel.singbox",
+            "kernel.xray",
+            "geo.ip2region",
+            "stun.list",
+            "clash.meta",
+            "qq.com"
+        };
 
         var unresolved = new Dictionary<string, string>();
         foreach (var file in Directory.EnumerateFiles(srcRoot, "*.cs", SearchOption.AllDirectories))
@@ -101,7 +110,6 @@ public class I18NTests
                 if (ignoreExtensions.Any(key.EndsWith) || notI18n.Contains(key))
                     continue;
                 if (key.All(c => c == '.' || char.IsDigit(c)))
-                    continue;
                     continue;
                 if (resx.ContainsKey(key) || resx.ContainsKey($"serverForm.{key}"))
                     continue;

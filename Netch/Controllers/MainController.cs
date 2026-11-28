@@ -24,6 +24,12 @@ public static class MainController
 
     public static IModeController? ModeController { get; private set; }
 
+    /// <summary>
+    ///     进程模式 DNS 接管未由当前内核承接（Redirector 旧机制直转用户设置的上游）时置位，
+    ///     内核指示器据此显示「DNS 未分流」（D2 显式化，2026-11-29；内核承接后清除）
+    /// </summary>
+    public static bool DnsNotTakenOver { get; set; }
+
     private static readonly AsyncSemaphore Lock = new(1);
 
     public static async Task StartAsync(Server server, Mode mode)
@@ -93,8 +99,8 @@ public static class MainController
                 }
                 else if (mode is Models.Modes.ProcessMode.Redirector { Rules: { Count: > 0 } })
                 {
-                    // Xray 兜底内核暂未生成路由层规则，避免「配了规则却不生效」的静默错误
-                    Log.Warning("Mode \"{Mode}\" has routing rules but kernel {Kernel} does not support them yet; all traffic goes to outbound", mode.i18NRemark, ServerController.Name);
+                    // 当前内核不生成路由层规则，放行只会让「配了规则却不生效」静默发生（D2 显式化，2026-11-29）
+                    throw new MessageException(I18N.T("controller.kernel0NoRouteRules"));
                 }
 
                 Global.UIHub.StatusText(I18N.TF("controller.starting0", ServerController.Name));

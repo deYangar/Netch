@@ -61,11 +61,18 @@ public class NFController : IModeController
         {
             // sing-box 内核：DNS 统一经 SOCKS 通道发原始查询目标，由内核 hijack-dns + dns 模块分流；
             // DNSHost/DNSProxy 用户设置在此内核下不再参与（避免与内核 dns 策略打架）
+            MainController.DnsNotTakenOver = false;
             Dial(NameList.AIO_DNSPROX, true);
             Dial(NameList.AIO_DNSKEEP, true);
         }
         else
         {
+            // 非 sing-box 内核（Xray 兜底等）不接管 DNS：走 Redirector 用户设置直转。
+            // 默认配置下这意味着「国内分流 + 远程 DoH 经节点」退回明文直转（#889 治本成果失效），
+            // 先显式标记到内核指示器，不静默（D2 显式化，2026-11-29）
+            MainController.DnsNotTakenOver = true;
+            Log.Warning("Kernel {Kernel} does not take over DNS; Redirector forwards plain DNS to user-configured upstream", MainController.ServerController?.Name);
+
             Dial(NameList.AIO_DNSPROX, _mode.DNSProxy ?? _rdrConfig.DNSProxy);
             Dial(NameList.AIO_DNSKEEP, false);
             if (_mode.FilterDNS ?? _rdrConfig.FilterDNS)
