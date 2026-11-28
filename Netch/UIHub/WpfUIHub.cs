@@ -4,6 +4,7 @@ using Application = System.Windows.Application;
 using Netch.Controls;
 using Netch.Controllers;
 using Netch.Enums;
+using Netch.Services;
 using Netch.ViewModels;
 using BalloonIcon = Hardcodet.Wpf.TaskbarNotification.BalloonIcon;
 
@@ -85,6 +86,15 @@ public class WpfUIHub : IMainUIHub
     public void Alert(string text, DialogLevel level = DialogLevel.Info, string? title = null)
     {
         BeginInvoke(() => ContentDialogWindow.Alert(OwnerWindow(), text, level, title));
+    }
+
+    public void ShowDependencyIssues(string scopeTitle, IReadOnlyList<DependencyIssue> issues)
+    {
+        Invoke(() =>
+        {
+            var window = new Views.DependencyDialogWindow(OwnerWindow(), scopeTitle, issues);
+            window.ShowDialog();
+        });
     }
 
     public State State => App.CurrentMain?.State ?? State.Waiting;

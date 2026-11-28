@@ -95,7 +95,8 @@ public class I18NTests
             "geo.ip2region",
             "stun.list",
             "clash.meta",
-            "qq.com"
+            "qq.com",
+            "services.msc"
         };
 
         var unresolved = new Dictionary<string, string>();

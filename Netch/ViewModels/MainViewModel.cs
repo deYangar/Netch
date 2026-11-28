@@ -201,6 +201,14 @@ public partial class MainViewModel : ObservableObject
         {
             await MainController.StartAsync(server, mode);
         }
+        catch (DependencyException e)
+        {
+            // 依赖预检未通过（阶段 2）：结构化多问题 + 动作按钮弹窗
+            State = State.Stopped;
+            SetCustomStatusText(I18N.T("main.startFailed"));
+            Global.UIHub.ShowDependencyIssues(e.ScopeTitle, e.Issues);
+            return;
+        }
         catch (Exception exception)
         {
             State = State.Stopped;
