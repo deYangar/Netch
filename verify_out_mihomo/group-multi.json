@@ -1,0 +1,422 @@
+{
+  "log-level": "info",
+  "mode": "rule",
+  "ipv6": true,
+  "external-controller": "127.0.0.1:39104",
+  "listeners": [
+    {
+      "name": "netch",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "port": "39103",
+      "udp": true
+    }
+  ],
+  "proxies": [
+    {
+      "name": "node-0",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9000,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-1",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9001,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-2",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9002,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-3",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9003,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-4",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9004,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-5",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9005,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-6",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9006,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-7",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9007,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-8",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9008,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-9",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9009,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-10",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9010,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-11",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9011,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-12",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9012,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-13",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9013,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-14",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9014,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-15",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9015,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-16",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9016,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-17",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9017,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-18",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9018,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-19",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9019,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-20",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9020,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-21",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9021,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-22",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9022,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    },
+    {
+      "name": "node-23",
+      "type": "ss",
+      "server": "203.0.113.10",
+      "port": 9023,
+      "udp": true,
+      "cipher": "aes-256-gcm",
+      "password": "pw",
+      "plugin": "obfs",
+      "plugin-opts": {
+        "mode": "http",
+        "host": "cdn.example.com"
+      }
+    }
+  ],
+  "proxy-groups": [
+    {
+      "name": "auto",
+      "type": "url-test",
+      "proxies": [
+        "node-0",
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "node-18",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "node-23"
+      ],
+      "url": "https://www.gstatic.com/generate_204",
+      "interval": 300,
+      "tolerance": 50,
+      "lazy": true
+    },
+    {
+      "name": "proxy",
+      "type": "select",
+      "proxies": [
+        "node-0",
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "node-18",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "node-23"
+      ]
+    }
+  ],
+  "rules": [
+    "MATCH,proxy"
+  ]
+}
