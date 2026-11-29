@@ -590,8 +590,14 @@ public sealed class SpeedtestInstance : System.IAsyncDisposable
                     await stream.WriteAsync(new byte[] { 5, 1, 0 });
                     var reply = new byte[2];
                     var read = await stream.ReadAsync(reply);
-                    return read == 2 && reply[0] == 5 && reply[1] == 0;
+                    // 方法协商有合法应答即就绪：05 00（无认证）或 05 02（入站要求用户名密码——
+                    // 三核批量探针入站全部配置 users 认证，mihomo 对 05 01 00 一律回 05 02，
+                    // 只认 00 会把已就绪的实例误判为未就绪、10s 轮询耗尽后整片二分（VM 实测）
+                    return read == 2 && reply[0] == 5 && (reply[1] == 0 || reply[1] == 2);
                 }
+                // WhenAny 竞速输掉的 connect 继续在后台跑，断连异常无人观察会被 finalizer
+                // 以 Unobserved task error 刷 Error 日志（SocketException 995 实测 40+ 条）——就地吸收
+                _ = connect.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
             }
             catch (Exception)
             {
