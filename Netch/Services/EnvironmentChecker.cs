@@ -211,10 +211,10 @@ public static class EnvironmentChecker
         "bin\\Redirector.bin"
     ];
 
-    private static readonly string[] TunFiles =
-    [
-        Constants.WintunDllFile
-    ];
+    // TUN 文件依赖检查已撤销（2026-11-29 VM 验收实测假阳性）：sing-box 1.14.4 内嵌 wintun，
+    // 无 bin\wintun.dll 时 tun 配置直接走到 "configure tun interface"（权限段），从未报 dll 缺失。
+    // 旧检查曾把 TUN 启动拦死在预检弹窗上。空数组维持 EnvironmentReport 结构不变。
+    private static readonly string[] TunFiles = [];
 
     private static readonly string[] ShareFiles =
     [
@@ -333,12 +333,8 @@ public static class EnvironmentChecker
                 break;
 
             case ModeType.TunMode:
-                // TUN 由 sing-box 承担（tun2socks 已退役），只查 wintun；不查 AVX2
-                var missingTun = CollectMissingFiles(baseDir, TunFiles, probe);
-                if (missingTun.Count > 0)
-                    issues.Add(CreateMissingFilesIssue(DependencyScope.TunMode,
-                        I18N.T("env.tunFilesMissing"), missingTun, baseDir));
-
+                // TUN 由 sing-box 承担（tun2socks 已退役）；wintun 由 sing-box 内嵌无文件依赖（探针实测，
+                // 见 TunFiles 注释），不查 AVX2。管理员要求由应用 manifest 兜底
                 break;
 
             case ModeType.ShareMode:
