@@ -801,7 +801,8 @@ public static class SingboxConfigUtils
             Password = server.Password,
             CongestionControl = server.CongestionControl,
             UdpRelayMode = server.UdpRelayMode,
-            ZeroRttHandshake = server.ReduceRtt == true,
+            // 0-RTT 是显式 opt-in：false 为内核默认值，不下发
+            ZeroRttHandshake = server.ReduceRtt == true ? true : null,
             Tls = tls
         };
     }
@@ -828,7 +829,8 @@ public static class SingboxConfigUtils
             Password = server.Password,
             Plugin = ConvertSsPlugin(server.Plugin),
             PluginOpts = pluginOption,
-            UdpOverTcp = server.ProtoExtra.Uot == true
+            // UoT 是显式 opt-in：非勾选不下发字段（SS outbound 虽认识该字段，默认 false 无需写）
+            UdpOverTcp = server.ProtoExtra.Uot == true ? true : null
         };
     }
 
