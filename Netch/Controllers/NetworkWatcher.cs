@@ -31,6 +31,27 @@ public sealed class NetworkWatcher : IDisposable
     /// <summary>连续探活失败轮数（成功清零；达到阈值才判死，防单次抖动误杀）</summary>
     private int _probeFailures;
 
+    /// <summary>启动宽限期截止（UTC ticks）：内核刚启动/重建时路由与转发尚未就绪，探活必然短暂失败，
+    /// 期间不计失败也不判死（TUN 实测：接管路由的瞬间连发接口事件 + sing-box 热身 &gt;10s，无宽限则自愈误判自我打断）</summary>
+    private long _graceUntilTicks;
+
+    /// <summary>内核启动成功后调用：开一个宽限窗口，窗口内探活失败不累计、不判「断网」</summary>
+    public void BeginStartupGrace(int seconds = 20)
+    {
+        var until = DateTime.UtcNow.AddSeconds(Math.Clamp(seconds, 5, 120));
+        lock (_lock)
+        {
+            _graceUntilTicks = until.Ticks;
+        }
+
+        Log.Information("NetworkWatcher: startup grace {Seconds}s", seconds);
+    }
+
+    private bool InStartupGrace()
+    {
+        return DateTime.UtcNow.Ticks < Volatile.Read(ref _graceUntilTicks);
+    }
+
     public NetworkWatcher()
     {
         _debounce = new System.Threading.Timer(_ => EvaluateAsync().Forget(), null, Timeout.Infinite, Timeout.Infinite);
@@ -164,6 +185,11 @@ public sealed class NetworkWatcher : IDisposable
             {
                 if (await ProbeDnsAsync())
                     _probeFailures = 0;
+                else if (InStartupGrace())
+                {
+                    // 启动宽限：TUN 接管路由/sing-box 热身期间探活必然短暂失败，不计入
+                    _probeFailures = 0;
+                }
                 else if (++_probeFailures >= ProbeFailureThreshold)
                     available = false;
             }
