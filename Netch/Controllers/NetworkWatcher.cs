@@ -292,7 +292,11 @@ public sealed class NetworkWatcher : IDisposable
         ms.WriteByte(0x00);
         ms.WriteByte(0);
         ms.WriteByte(1); // QDCOUNT
-        ms.WriteByte(0); ms.WriteByte(0); ms.WriteByte(0); ms.WriteByte(0);
+        // 头部必须足 12 字节：曾漏写 ARCOUNT，宽松公共 DNS（223.5.5.5）照样应答掩盖了问题，
+        // sing-box 的严格解析器把 QNAME 起点读偏报 "bad question name"——TUN 下探活全灭（VM 实测）
+        ms.WriteByte(0); ms.WriteByte(0); // ANCOUNT
+        ms.WriteByte(0); ms.WriteByte(0); // NSCOUNT
+        ms.WriteByte(0); ms.WriteByte(0); // ARCOUNT
 
         foreach (var label in domain.Split('.'))
         {
