@@ -56,7 +56,7 @@ if ( Test-Path $stash ) {
 		$src = Join-Path $stash $f
 		if ( Test-Path $src ) { Move-Item $src (Join-Path "$OutputPath\bin" $f) -Force }
 	}
-	rm -Recurse -Force $stash
+	if ( Test-Path $stash ) { rm -Recurse -Force $stash }
 }
 if ( Test-Path -Path $OutputPath ) {
 	New-Item -ItemType Directory $stash | Out-Null
@@ -220,7 +220,7 @@ if ( $leftover ) {
 	Pop-Location
 	throw "user zone stash not fully restored: $($leftover.FullName -join ', ')"
 }
-rm -Recurse -Force $stash
+if ( Test-Path $stash ) { rm -Recurse -Force $stash }
 
 # ===== 发版 zip（2026-11-20 咩咩拍板：zip 文件夹替代单 exe 分发）=====
 # 顶层 Netch/ 目录是程序内 Updater.ApplyUpdate 的硬契约（7za 解压后必须存在 extract\Netch\Netch.exe）。
