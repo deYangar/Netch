@@ -68,6 +68,14 @@ jobs:
           # 包内文件名不是 mihomo.exe（mihomo-windows-amd64-v1.exe）
           Copy-Item tools/mihomo/mihomo-windows-amd64-v1.exe tools/bin/mihomo.exe
 
+      # Verifier 的内核路由断言会真实例化控制器（CoreSelector→Guard），Guard 按 CWD 下的 bin\<内核>.exe
+      # 解析内置内核路径——本地开发布局就是 repo 根 bin/，CI 这里把下载好的三核原样 stage 进去
+      - name: Stage kernels into bin/
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Copy-Item tools/bin/*.exe bin/
+
       - name: sing-box config check
         run: dotnet run --project SingboxConfigVerifier -c Release --no-build -- verify_out --check tools/bin/sing-box.exe
 
