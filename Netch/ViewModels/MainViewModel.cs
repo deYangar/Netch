@@ -230,6 +230,10 @@ public partial class MainViewModel : ObservableObject
     /// 表现为恢复后周期测速/NAT 显示/流量全部停摆</summary>
     private void RunPostStartTasks()
     {
+        // 内核启动/重建成功：给 NetworkWatcher 一个启动宽限窗（默认 20s）。TUN 实测：接管路由的
+        // 瞬间连发接口事件 + sing-box 热身期间探活必挂，无宽限则自愈误判断网自我打断（2026-11-29 VM）
+        _networkWatcher.BeginStartupGrace();
+
         // 流量统计：sing-box 内核（进程/TUN 同源）经 Clash API 按出站分账（状态栏已使用=仅代理，流速拆代理/直连）；
         // 其余内核无此接口，回退 ETW 统计内核进程总流量（含直连）。两路均自防重入
         if (MainController.ServerController is IClashApiProvider { ClashApiPort: not null })
