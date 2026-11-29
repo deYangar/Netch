@@ -175,7 +175,7 @@ public static partial class ClashConfigParser
         if (type == null || server == null || port == null)
             return null;
 
-        Server result = type switch
+        Server? result = type switch
         {
             "ss" => MapSS(map),
             "ssr" => MapSSR(map),
@@ -198,6 +198,9 @@ public static partial class ClashConfigParser
             "masque" => MapMasque(map),
             _ => throw new NotSupportedException($"Clash proxy type \"{type}\" is not supported")
         };
+
+        if (result is null)
+            return null;
 
         result.Hostname = server;
         result.Port = port.Value;

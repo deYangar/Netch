@@ -559,6 +559,9 @@ public sealed class SpeedtestInstance : System.IAsyncDisposable
             StandardErrorEncoding = Encoding.UTF8,
             WindowStyle = ProcessWindowStyle.Hidden
         });
+        if (_process is null)
+            return false;
+
         try
         {
             Global.Job.AddProcess(_process);
@@ -574,7 +577,7 @@ public sealed class SpeedtestInstance : System.IAsyncDisposable
         var deadline = DateTime.UtcNow + CoreStartTimeout;
         while (DateTime.UtcNow < deadline)
         {
-            if (_process.HasExited)
+            if (_process is not { } proc || proc.HasExited)
                 return false;
 
             try

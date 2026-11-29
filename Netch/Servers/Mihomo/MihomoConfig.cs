@@ -560,8 +560,9 @@ public static class MihomoConfig
                     throw new MessageException(I18N.T("mihomo.xhttpOnlyVless"));
                 proxy["network"] = "xhttp";
                 var vlessXhttp = (VLESSServer)server;
-                var xhttpHost = !string.IsNullOrEmpty(server.GetSni()) && server.GetTlsSecurity() == "tls"
-                    ? server.GetSni()
+                var xhttpSni = server.GetSni();
+                var xhttpHost = !string.IsNullOrEmpty(xhttpSni) && server.GetTlsSecurity() == "tls"
+                    ? xhttpSni
                     : server.Hostname;
                 var xhttpMode = XhttpModes.Contains(vlessXhttp.FakeType ?? "") ? vlessXhttp.FakeType ?? "auto" : "auto";
                 proxy["xhttp-opts"] = new
