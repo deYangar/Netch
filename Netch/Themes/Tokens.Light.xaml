@@ -11,6 +11,9 @@
     <SolidColorBrush x:Key="Brush.Surface" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.Card" Color="#F5F5F5" />
     <SolidColorBrush x:Key="Brush.Stroke" Color="#E5E5E5" />
+    <!-- 浮层（对话框）底色：Surface 同色（浅色下浮层即白）；曾只有引用没有定义，代码构建的弹窗 FindResource 直接炸（VM 实测） -->
+    <SolidColorBrush x:Key="Brush.BgElevated" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.Border" Color="#E5E5E5" />
 
     <SolidColorBrush x:Key="Brush.TextPrimary" Color="#1A1A1A" />
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#5C5C5C" />
