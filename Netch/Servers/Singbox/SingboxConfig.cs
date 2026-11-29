@@ -315,11 +315,13 @@ public class SingboxOutbound
     [JsonPropertyName("bbr_profile")]
     public string? BbrProfile { get; set; }
 
+    /// <summary>仅 TUIC outbound 认识该字段（1.14.4 实测）；其余类型必须留 null 由 WhenWritingNull 略去</summary>
     [JsonPropertyName("zero_rtt_handshake")]
-    public bool ZeroRttHandshake { get; set; }
+    public bool? ZeroRttHandshake { get; set; }
 
+    /// <summary>仅 Shadowsocks outbound 认识该字段（1.14.4 实测）；其余类型必须留 null 由 WhenWritingNull 略去</summary>
     [JsonPropertyName("udp_over_tcp")]
-    public bool UdpOverTcp { get; set; }
+    public bool? UdpOverTcp { get; set; }
 
     [JsonPropertyName("method")]
     public string? Method { get; set; }
