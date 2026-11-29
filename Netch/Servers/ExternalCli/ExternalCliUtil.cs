@@ -46,6 +46,6 @@ public class ExternalCliUtil : IServerUtil
 
     public bool CheckServer(Server s)
     {
-        return s is ExternalCliServer cli && cli.ProtoExtra.CliExecutable.Length > 0;
+        return s is ExternalCliServer cli && !string.IsNullOrEmpty(cli.ProtoExtra.CliExecutable);
     }
 }
