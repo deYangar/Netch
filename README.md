@@ -11,7 +11,7 @@ UI 重写为 WPF（Fluent 风格、三态主题、中英双语），代理内核
 - **三内核**：mihomo 默认 + sing-box / Xray 按节点协议自动调度；Release 包三核齐备随 zip 分发，用户自行升级过的内核不会被覆盖
 - **协议**：19 种协议可导入/编辑/生成分享链接（SS/SSR/VMess/VLESS/Trojan/Hysteria2/TUIC/AnyTLS/SOCKS5/SSH/WireGuard/AmneziaWG/ShadowTLS/HTTP/Naive/MASQUE/TrustTunnel/Mieru/ShadowQUIC）+ External CLI（自带可执行文件的第三方内核节点）
 - **自定义内核**：按协议绑定你自己的 mihomo / sing-box / xray 二进制（配置由本程序生成），或任意能开本地 SOCKS5 的第三方 CLI
-- **测速**：三核统一口径（主程序经观测入站实测），同入口 IP 分组限流、单节点 3 次取中位数、坏节点二分隔离
+- **测速**：三核统一口径（主程序经内核的本地代理入口实测），同入口 IP 分组限流、单节点 3 次取中位数、坏节点二分隔离
 - **模式**：进程代理（Netfilter 驱动）/ TUN 网卡代理（WinTUN）——没有全局模式开关，选哪个模式文件、启动就进哪种模式
 - **订阅**：链接订阅一键拉取、分组管理、单条 / 全量更新、节点测速
 - **分流规则**：规则集（远程 .srs / 本地文件）+ 模式编辑器（域名 / IP / 端口 / 协议 / 进程多维度，手写规则与规则集可混编）；模式文件支持 `//` 注释与尾随逗号
@@ -40,10 +40,10 @@ UI 重写为 WPF（Fluent 风格、三态主题、中英双语），代理内核
 
 ## 下载与安装
 
-从 [Releases](../../releases) 下载 `Netch.exe`（约 220 MB，自包含 .NET 10 运行时 + 内嵌双内核），放入任意目录直接运行，首次启动自动释放内核。
+从 [Releases](../../releases) 下载 `Netch-win64.zip`，解压到任意目录后运行其中的 `Netch.exe`——程序、三个内核与归属地数据库全部随包就位，首次使用无需在线下载。
 
-- 数据（节点、订阅、模式、规则集缓存、日志）全在 exe 同目录的 `data/`、`mode/`、`bin/`、`logging/` 下——换目录即换数据，天然便携
-- 升级直接覆盖 exe；程序内更新自动保留用户数据
+- 数据（节点、订阅、模式、规则集缓存、日志）全在程序目录的 `data/`、`mode/`、`bin/`、`logging/` 下——换目录即换数据，天然便携
+- 升级：用新版 zip 覆盖解压，或直接用程序内更新；两种方式都自动保留用户数据
 
 ## 构建与测试
 
@@ -52,10 +52,10 @@ UI 重写为 WPF（Fluent 风格、三态主题、中英双语），代理内核
 ```powershell
 dotnet build Netch.sln -c Release      # 开发构建
 dotnet test Tests/Tests.csproj         # 单元测试
-pwsh -NoProfile -File build.ps1        # 发版：release/ 产出单文件自包含 exe
+pwsh -NoProfile -File build.ps1        # 发版：release/ 产出程序目录，并在仓库根打 Netch-win64.zip
 ```
 
-push / PR 自动跑编译与单元测试（`.github/workflows/build.yml`）；打 `v*` 标签自动构建发版（`.github/workflows/release.yml`）。
+push 到 `main` 自动跑单元测试、三内核配置校验与发版构建；仓库里存在对应版本的发版说明（`docs/release-notes/v<版本>.md`）时创建 Release（`.github/workflows/release.yml`）。PR 与手动触发跑编译和单元测试（`.github/workflows/build.yml`）。
 
 ## 致谢与许可
 
