@@ -1,6 +1,7 @@
 // Xray 辅内核配置生成验证工具：对 xhttp 传输与内核路由生成样例配置，
 // 供 xray run -test 校验字段合法性。用法：
-//   dotnet run --project XrayConfigVerifier -c Release -- <输出目录> <xray.exe 路径> [sing-box.exe 路径]
+//   dotnet run --project XrayConfigVerifier -c Release -- <输出目录> [<xray.exe> <sing-box.exe> <mihomo.exe>]
+//   三个内核路径须同时给出（跑内核路由断言与 xray run -test）；不给则只生成配置并跑不依赖内核的断言
 using System.Diagnostics;
 using System.Text.Json;
 using Netch;
@@ -19,26 +20,32 @@ Global.Settings.V2RayConfig.AllowInsecure = false;
 // 相对入参必须在切换 CWD 前锚定为绝对路径：切换后相对路径改以程序目录解析，
 // File.Copy 源不存在直接炸、产物写歪目录（CI 首跑 2026-11-12 实证）
 outDir = Path.GetFullPath(outDir);
-var xrayPath = args.Length > 1 ? Path.GetFullPath(args[1]) : null;
-var singboxPath = args.Length > 2 ? Path.GetFullPath(args[2]) : null;
+
+// 内核路径同样在切换 CWD 前锚定。三个要么全给、要么全不给：路由断言会真实构造
+// Xray/Singbox/Mihomo 控制器，Guard 逐个检查程序 bin 下对应内核存在，缺任何一个都在这里明确拒绝。
+// 常规协议「路由不变」断言构造 SingboxController 同样过 Guard；mKCP/tcp+http/SSR 断言构造 MihomoController。
+// 此前 mihomo 按「仓库根 bin\mihomo.exe」的目录布局查找，找不到就跳过拷贝，直到断言深处
+// 才以未处理异常崩掉——本地仓库根 bin\ 的内核掩盖了它，发版流水线的干净检出没有这一层
+var kernelArgs = args.Skip(1).Select(Path.GetFullPath).ToArray();
+if (kernelArgs.Length is > 0 and < 3)
+{
+    Console.Error.WriteLine("kernel checks need all three: <outDir> <xray.exe> <sing-box.exe> <mihomo.exe>");
+    return 2;
+}
+
+var xrayPath = kernelArgs.Length == 3 ? kernelArgs[0] : null;
 
 // Guard 以 CWD 解析 bin\xray.exe，dotnet run 下 CWD=仓库根；对齐到程序目录（Global.NetchDir 同源）
 Environment.CurrentDirectory = AppContext.BaseDirectory;
 
-// 路由断言会真实构造 XrayController/SingboxController（Guard 检查 bin\ 内核存在），把传入的内核复制到本进程 bin 下。
-// sing-box 必须同传：常规协议「路由不变」断言构造 SingboxController 同样过 Guard，
-// 本地程序 bin 的历史残留曾掩盖该依赖（CI 干净环境二跑实证）
 var binDir = Path.Combine(AppContext.BaseDirectory, "bin");
 Directory.CreateDirectory(binDir);
 if (xrayPath != null)
-    File.Copy(xrayPath, Path.Combine(binDir, "xray.exe"), true);
-if (singboxPath != null)
-    File.Copy(singboxPath, Path.Combine(binDir, "sing-box.exe"), true);
-// 2026-11-29 三核路由表：mKCP/tcp+http/SSR 断言构造 MihomoController（Guard 检查 bin 内核存在）
-var repoMihomo = Path.Combine(Directory.GetParent(AppContext.BaseDirectory)!.FullName, "..", "..", "..", "..", "bin", "mihomo.exe");
-repoMihomo = Path.GetFullPath(repoMihomo);
-if (File.Exists(repoMihomo))
-    File.Copy(repoMihomo, Path.Combine(binDir, "mihomo.exe"), true);
+{
+    File.Copy(kernelArgs[0], Path.Combine(binDir, "xray.exe"), true);
+    File.Copy(kernelArgs[1], Path.Combine(binDir, "sing-box.exe"), true);
+    File.Copy(kernelArgs[2], Path.Combine(binDir, "mihomo.exe"), true);
+}
 
 var failed = new List<string>();
 

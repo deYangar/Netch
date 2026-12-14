@@ -68,19 +68,13 @@ jobs:
           # 包内文件名不是 mihomo.exe（mihomo-windows-amd64-v1.exe）
           Copy-Item tools/mihomo/mihomo-windows-amd64-v1.exe tools/bin/mihomo.exe
 
-      # Verifier 的内核路由断言会真实例化控制器（CoreSelector→Guard），Guard 按 CWD 下的 bin\<内核>.exe
-      # 解析内置内核路径——本地开发布局就是 repo 根 bin/，CI 这里把下载好的三核原样 stage 进去
-      - name: Stage kernels into bin/
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force bin | Out-Null
-          Copy-Item tools/bin/*.exe bin/
-
+      # 三个校验的内核路径一律显式传入（Xray 的路由断言需要三核齐备），不依赖仓库根 bin\ 的目录布局。
+      # 取内核与三步校验同 release.yml 的同名步骤，改动须两边同步
       - name: sing-box config check
         run: dotnet run --project SingboxConfigVerifier -c Release --no-build -- verify_out --check tools/bin/sing-box.exe
 
       - name: Xray config check
-        run: dotnet run --project XrayConfigVerifier -c Release --no-build -- verify_out_xray tools/bin/xray.exe tools/bin/sing-box.exe
+        run: dotnet run --project XrayConfigVerifier -c Release --no-build -- verify_out_xray tools/bin/xray.exe tools/bin/sing-box.exe tools/bin/mihomo.exe
 
       - name: mihomo config check
         run: dotnet run --project MihomoConfigVerifier -c Release --no-build -- verify_out_mihomo tools/bin/mihomo.exe
